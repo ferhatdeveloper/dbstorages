@@ -434,6 +434,71 @@ app.post('/api/projects', authMiddleware, async (req, res) => {
   });
 });
 
+app.patch('/api/projects/:id', authMiddleware, async (req, res) => {
+  const projectId = req.params.id;
+  const { name, env } = req.body || {};
+  if (!name && !env) {
+    return res.status(400).json({
+      error: { code: 'validation', message: 'name or env required' },
+    });
+  }
+  try {
+    let row = null;
+    if (isMetaReady()) {
+      const { rows } = await getMetaPool().query(
+        `SELECT p.* FROM projects p
+         INNER JOIN memberships m ON m.tenant_id = p.tenant_id
+         WHERE p.id = $1 AND m.user_id = $2
+         LIMIT 1`,
+        [projectId, req.user.sub]
+      );
+      row = rows[0] || null;
+    } else {
+      const found = store.projects.find((p) => p.id === projectId);
+      if (found) {
+        const ok = store.memberships.some(
+          (m) => m.tenant_id === found.tenant_id && m.user_id === req.user.sub
+        );
+        if (ok) row = found;
+      }
+    }
+    if (!row) {
+      return res.status(404).json({
+        error: { code: 'not_found', message: 'Project not found' },
+      });
+    }
+    const nextName = name != null ? String(name).trim() : row.name;
+    const nextEnv = env != null ? String(env).trim() || row.env : row.env;
+    if (!nextName) {
+      return res.status(400).json({
+        error: { code: 'validation', message: 'name required' },
+      });
+    }
+    if (isMetaReady()) {
+      await getMetaPool().query(
+        `UPDATE projects SET name = $2, env = $3 WHERE id = $1`,
+        [projectId, nextName, nextEnv]
+      );
+    } else {
+      row.name = nextName;
+      row.env = nextEnv;
+    }
+    res.json({
+      project: {
+        id: projectId,
+        tenantId: row.tenant_id,
+        name: nextName,
+        env: nextEnv,
+        createdAt: row.created_at,
+      },
+    });
+  } catch (err) {
+    res.status(err.status || 500).json({
+      error: { code: err.code || 'server', message: err.message },
+    });
+  }
+});
+
 app.get('/api/instances', authMiddleware, async (req, res) => {
   const { projectId } = req.query;
   try {

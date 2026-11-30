@@ -546,6 +546,23 @@ class ApiService {
     return this.request<{ projects: any[] }>(`${NODE_API_BASE}/projects${q}`);
   }
 
+  async createProject(body: { tenantId: string; name: string; env?: string }) {
+    return this.request<{ project: any }>(`${NODE_API_BASE}/projects`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async updateProject(
+    id: string,
+    body: { name?: string; env?: string }
+  ) {
+    return this.request<{ project: any }>(
+      `${NODE_API_BASE}/projects/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(body) }
+    );
+  }
+
   async getInstances(projectId?: string) {
     const q = projectId ? `?projectId=${encodeURIComponent(projectId)}` : '';
     return this.request<{ instances: any[] }>(`${NODE_API_BASE}/instances${q}`);
