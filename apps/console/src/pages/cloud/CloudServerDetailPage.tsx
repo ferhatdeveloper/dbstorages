@@ -54,6 +54,7 @@ const CloudServerDetailPage: React.FC = () => {
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const [copied, setCopied] = useState('')
   const [advBusy, setAdvBusy] = useState('')
+  const [notice, setNotice] = useState('')
 
   const load = useCallback(async () => {
     if (!id) return
@@ -235,14 +236,67 @@ const CloudServerDetailPage: React.FC = () => {
     if (!id) return
     setAdvBusy(action)
     setError('')
+    setNotice('')
     try {
-      await apiService.cloudServerAction(id, action, body)
+      const res = await apiService.cloudServerAction(id, action, body)
+      const opId =
+        (res as any).operationId ||
+        (res as any).operation?.id ||
+        (res as any).data?.operation?.id
+      setNotice(
+        opId
+          ? `«${action}» kuyruğa alındı — Activity’de izleyin`
+          : `«${action}» tamamlandı`
+      )
       await load()
     } catch (e: any) {
       setError(e.message || `${action} başarısız`)
     } finally {
       setAdvBusy('')
     }
+  }
+
+  const promptAdvanced = async (action: string) => {
+    if (!id) return
+    let body: Record<string, unknown> = {}
+    if (action === 'resize') {
+      const serverType = window.prompt(
+        'Yeni sunucu tipi (örn. cx33). Hetzner çoğu resize için power-off ister.',
+        String(server?.server_type || 'cx33')
+      )
+      if (!serverType) return
+      body = { serverType }
+    } else if (action === 'rebuild') {
+      const image = window.prompt('Image (örn. ubuntu-22.04)', String(server?.image || 'ubuntu-22.04'))
+      if (!image) return
+      if (!window.confirm(`OS yeniden kurulsun mu? Disk silinir.\n${image}`)) return
+      body = { image }
+    } else if (action === 'rename') {
+      const name = window.prompt('Yeni ad', String(server?.name || ''))
+      if (!name) return
+      body = { name }
+    } else if (action === 'attach_iso') {
+      const iso = window.prompt('ISO adı / id')
+      if (!iso) return
+      body = { iso }
+    } else if (action === 'change_protection') {
+      const mode = window.prompt('Silme/rebuild koruması: on veya off', 'on')
+      if (!mode) return
+      const on = /^on|1|true|aç/i.test(mode.trim())
+      body = { delete: on, rebuild: on }
+    } else if (action === 'labels') {
+      const raw = window.prompt('Etiketler key=value', 'managed_by=dbstorages')
+      if (!raw) return
+      const labels: Record<string, string> = {}
+      for (const part of raw.split(',')) {
+        const [k, ...rest] = part.split('=')
+        if (k?.trim()) labels[k.trim()] = rest.join('=').trim() || '1'
+      }
+      body = { labels }
+    } else if (action === 'reset') {
+      if (!window.confirm('Hard reset yapılsın mı?')) return
+    }
+    await advanced(action, body)
   }
 
   if (loading && !server) return <CloudLoading />
@@ -286,6 +340,14 @@ const CloudServerDetailPage: React.FC = () => {
       />
 
       <CloudError message={error} />
+      {notice && (
+        <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+          {notice}{' '}
+          <Link to="/cloud/activity" className="font-semibold underline">
+            Activity
+          </Link>
+        </p>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-4">
@@ -471,56 +533,38 @@ const CloudServerDetailPage: React.FC = () => {
               Gelişmiş aksiyonlar
             </h3>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              Hata kodları Activity’de ve bu sayfada gösterilir (sahte başarı yok).
+              Hetzner API’ye gider; sonuç Activity’de. Hata burada gösterilir.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                className={cloudBtnGhost}
-                disabled={Boolean(advBusy)}
-                onClick={() => advanced('enable_rescue')}
-              >
-                {advBusy === 'enable_rescue' ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : null}
-                Rescue aç
-              </button>
-              <button
-                type="button"
-                className={cloudBtnGhost}
-                disabled={Boolean(advBusy)}
-                onClick={() => advanced('disable_rescue')}
-              >
-                Rescue kapat
-              </button>
-              <button
-                type="button"
-                className={cloudBtnGhost}
-                disabled={Boolean(advBusy)}
-                onClick={() => {
-                  const iso = window.prompt('ISO id / adı (boş = iptal)')
-                  if (!iso) return
-                  void advanced('attach_iso', { iso })
-                }}
-              >
-                ISO attach
-              </button>
-              <button
-                type="button"
-                className={cloudBtnGhost}
-                disabled={Boolean(advBusy)}
-                onClick={() => advanced('detach_iso')}
-              >
-                ISO detach
-              </button>
-              <button
-                type="button"
-                className={cloudBtnGhost}
-                disabled={Boolean(advBusy)}
-                onClick={() => advanced('reset')}
-              >
-                Hard reset
-              </button>
+              {(
+                [
+                  ['reset', 'Hard reset'],
+                  ['resize', 'Boyut değiştir'],
+                  ['rebuild', 'OS yeniden kur'],
+                  ['enable_rescue', 'Rescue aç'],
+                  ['disable_rescue', 'Rescue kapat'],
+                  ['rename', 'Yeniden adlandır'],
+                  ['labels', 'Etiketler'],
+                  ['change_protection', 'Silme koruması'],
+                  ['attach_iso', 'ISO bağla'],
+                  ['detach_iso', 'ISO ayır'],
+                  ['enable_backup', 'Yedek aç'],
+                  ['disable_backup', 'Yedek kapat'],
+                ] as [string, string][]
+              ).map(([action, label]) => (
+                <button
+                  key={action}
+                  type="button"
+                  className={cloudBtnGhost}
+                  disabled={Boolean(advBusy)}
+                  onClick={() => void promptAdvanced(action)}
+                >
+                  {advBusy === action ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : null}
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
 

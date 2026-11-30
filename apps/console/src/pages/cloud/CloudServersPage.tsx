@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Plus,
@@ -9,6 +9,7 @@ import {
   MoreHorizontal,
   Server,
   Cpu,
+  Loader2,
 } from 'lucide-react'
 import { apiService } from '../../services/api'
 import {
@@ -99,6 +100,11 @@ const CloudServersPage: React.FC = () => {
   const [error, setError] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [catalogProviderId, setCatalogProviderId] = useState('')
+  const [menuFor, setMenuFor] = useState<string | null>(null)
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null)
+  const [busyId, setBusyId] = useState('')
+  const [notice, setNotice] = useState('')
+  const menuRef = useRef<HTMLDivElement>(null)
 
   const loadCatalog = useCallback(async (providerId: string) => {
     if (!providerId) return
@@ -163,54 +169,159 @@ const CloudServersPage: React.FC = () => {
     load()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!menuFor) return
+    const onDoc = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuFor(null)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuFor(null)
+    }
+    document.addEventListener('mousedown', onDoc)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDoc)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [menuFor])
+
   const act = async (id: string, action: 'reboot' | 'power-on' | 'power-off' | 'delete') => {
+    setError('')
+    setNotice('')
+    setBusyId(`${id}:${action}`)
     try {
       if (action === 'delete') {
         if (!window.confirm('Sunucu silinsin mi?')) return
         await apiService.cloudDeleteServer(id)
-      } else if (action === 'reboot') await apiService.cloudRebootServer(id)
-      else if (action === 'power-on') await apiService.cloudPowerOnServer(id)
-      else await apiService.cloudPowerOffServer(id)
+        setNotice('Silme kuyruğa alındı — Activity’de izleyin')
+      } else if (action === 'reboot') {
+        await apiService.cloudRebootServer(id)
+        setNotice('Reboot kuyruğa alındı')
+      } else if (action === 'power-on') {
+        await apiService.cloudPowerOnServer(id)
+        setNotice('Power on kuyruğa alındı')
+      } else {
+        await apiService.cloudPowerOffServer(id)
+        setNotice('Power off kuyruğa alındı')
+      }
       await load()
     } catch (err: any) {
-      setError(err.message)
+      setError(err.message || 'İşlem başarısız')
+    } finally {
+      setBusyId('')
     }
   }
 
+  const openMenu = (id: string, el: HTMLElement) => {
+    if (menuFor === id) {
+      setMenuFor(null)
+      setMenuPos(null)
+      return
+    }
+    const rect = el.getBoundingClientRect()
+    const width = 208
+    const left = Math.min(
+      Math.max(8, rect.right - width),
+      window.innerWidth - width - 8
+    )
+    const top = Math.min(rect.bottom + 4, window.innerHeight - 280)
+    setMenuPos({ top, left })
+    setMenuFor(id)
+  }
+
   const advancedAct = async (id: string, action: string) => {
+    setMenuFor(null)
+    setMenuPos(null)
+    setError('')
+    setNotice('')
     try {
       let body: Record<string, unknown> = {}
       if (action === 'resize') {
-        const serverType = window.prompt('Yeni sunucu tipi (örn. cx33)', 'cx33')
+        const serverType = window.prompt(
+          'Yeni sunucu tipi (örn. cx33). Not: Hetzner çoğu resize için sunucunun kapalı olmasını ister.',
+          'cx33'
+        )
         if (!serverType) return
         body = { serverType }
       } else if (action === 'rebuild') {
-        const image = window.prompt('Image (örn. ubuntu-22.04 veya windows-2022)', 'ubuntu-22.04')
+        const image = window.prompt(
+          'Image (örn. ubuntu-22.04). UYARI: disk silinir.',
+          'ubuntu-22.04'
+        )
         if (!image) return
+        if (!window.confirm(`OS yeniden kurulsun mu?\n${image}`)) return
         body = { image }
       } else if (action === 'rename') {
         const name = window.prompt('Yeni ad')
         if (!name) return
         body = { name }
       } else if (action === 'attach_iso') {
-        const iso = window.prompt('ISO adı / id')
+        const iso = window.prompt('ISO adı veya id (Hetzner katalog)')
         if (!iso) return
         body = { iso }
       } else if (action === 'change_protection') {
-        body = { delete: true, rebuild: true }
+        const mode = window.prompt(
+          'Silme/rebuild koruması: on veya off',
+          'on'
+        )
+        if (!mode) return
+        const on = /^on|1|true|aç/i.test(mode.trim())
+        body = { delete: on, rebuild: on }
       } else if (action === 'labels') {
-        body = { labels: { managed_by: 'dbstorages' } }
+        const raw = window.prompt(
+          'Etiketler JSON veya key=value (örn. env=prod)',
+          'managed_by=dbstorages'
+        )
+        if (!raw) return
+        let labels: Record<string, string> = {}
+        try {
+          if (raw.trim().startsWith('{')) labels = JSON.parse(raw)
+          else {
+            for (const part of raw.split(',')) {
+              const [k, ...rest] = part.split('=')
+              if (k?.trim()) labels[k.trim()] = rest.join('=').trim() || '1'
+            }
+          }
+        } catch {
+          setError('Etiket formatı geçersiz')
+          return
+        }
+        body = { labels }
       } else if (action === 'metrics') {
-        await apiService.cloudServerAction(id, 'metrics', {})
+        try {
+          await apiService.cloudServerAction(id, 'metrics', {})
+        } catch (err: any) {
+          setError(
+            err.message ||
+              'Metrik grafikleri yakında (Hetzner API chart vermiyor — sahte grafik yok)'
+          )
+        }
         return
       } else if (action === 'request_console' || action === 'console') {
         window.location.assign(`/cloud/servers/${id}`)
         return
+      } else if (action === 'reset') {
+        if (!window.confirm('Hard reset yapılsın mı?')) return
       }
-      await apiService.cloudServerAction(id, action, body)
+
+      setBusyId(`${id}:${action}`)
+      const res = await apiService.cloudServerAction(id, action, body)
+      const opId =
+        (res as any).operationId ||
+        (res as any).operation?.id ||
+        (res as any).data?.operation?.id
+      setNotice(
+        opId
+          ? `«${action}» kuyruğa alındı (${String(opId).slice(0, 10)}…) — Activity`
+          : `«${action}» gönderildi`
+      )
       await load()
     } catch (err: any) {
       setError(err.message || 'İşlem başarısız')
+    } finally {
+      setBusyId('')
     }
   }
 
@@ -243,6 +354,14 @@ const CloudServersPage: React.FC = () => {
       />
 
       <CloudError message={error} />
+      {notice && (
+        <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+          {notice}{' '}
+          <Link to="/cloud/activity" className="font-semibold underline">
+            Activity
+          </Link>
+        </p>
+      )}
 
       {loading ? (
         <CloudLoading />
@@ -339,7 +458,7 @@ const CloudServersPage: React.FC = () => {
                           </td>
                           <td className={`${cloudTd} font-mono text-xs`}>{r.ipv4 || '—'}</td>
                           <td className={cloudTd}>
-                            <div className="flex flex-wrap items-center gap-0.5">
+                            <div className="relative flex flex-wrap items-center gap-0.5">
                               <Link
                                 to={`/cloud/servers/${r.id}`}
                                 title="Detay / Konsol"
@@ -350,52 +469,62 @@ const CloudServersPage: React.FC = () => {
                               <button
                                 type="button"
                                 title="Reboot"
+                                disabled={Boolean(busyId)}
                                 onClick={() => act(r.id, 'reboot')}
-                                className="rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800"
                               >
-                                <RotateCcw className="h-3.5 w-3.5" />
+                                {busyId === `${r.id}:reboot` ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                )}
                               </button>
                               <button
                                 type="button"
                                 title="Power on"
+                                disabled={Boolean(busyId)}
                                 onClick={() => act(r.id, 'power-on')}
-                                className="rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800"
                               >
                                 <Power className="h-3.5 w-3.5" />
                               </button>
                               <button
                                 type="button"
                                 title="Power off"
+                                disabled={Boolean(busyId)}
                                 onClick={() => act(r.id, 'power-off')}
-                                className="rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800"
                               >
                                 <PowerOff className="h-3.5 w-3.5" />
                               </button>
                               <button
                                 type="button"
                                 title="Delete"
+                                disabled={Boolean(busyId)}
                                 onClick={() => act(r.id, 'delete')}
-                                className="rounded p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
+                                className="rounded p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-40 dark:hover:bg-red-950"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
-                              <details className="relative">
-                                <summary className="list-none cursor-pointer rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+                              <button
+                                type="button"
+                                title="Gelişmiş"
+                                disabled={Boolean(busyId)}
+                                className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  openMenu(r.id, e.currentTarget)
+                                }}
+                              >
+                                {busyId.startsWith(`${r.id}:`) &&
+                                !['reboot', 'power-on', 'power-off', 'delete'].some((a) =>
+                                  busyId.endsWith(`:${a}`)
+                                ) ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
                                   <MoreHorizontal className="h-3.5 w-3.5" />
-                                </summary>
-                                <div className="absolute right-0 z-10 mt-1 max-h-64 w-48 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
-                                  {ADVANCED_ACTIONS.map(([a, label]) => (
-                                    <button
-                                      key={a}
-                                      type="button"
-                                      className="block w-full px-3 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
-                                      onClick={() => advancedAct(r.id, a)}
-                                    >
-                                      {label}
-                                    </button>
-                                  ))}
-                                </div>
-                              </details>
+                                )}
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -476,6 +605,29 @@ const CloudServersPage: React.FC = () => {
               </button>
             </div>
           </aside>
+        </div>
+      )}
+
+      {menuFor && menuPos && (
+        <div
+          ref={menuRef}
+          className="fixed z-50 max-h-72 w-52 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-xl dark:border-slate-700 dark:bg-slate-900"
+          style={{ top: menuPos.top, left: menuPos.left }}
+        >
+          {ADVANCED_ACTIONS.map(([a, label]) => (
+            <button
+              key={a}
+              type="button"
+              className="block w-full px-3 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                void advancedAct(menuFor, a)
+              }}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       )}
 
