@@ -433,6 +433,82 @@ router.post('/tables/:table/rows/delete', async (req, res) => {
   }
 });
 
+/** Split SQL into statements on bare `;` (ignore those inside quotes / comments). */
+function splitSqlStatements(sql) {
+  const out = [];
+  let cur = '';
+  let i = 0;
+  let inSingle = false;
+  let inDouble = false;
+  let inLineComment = false;
+  let inBlockComment = false;
+  const s = String(sql || '');
+  while (i < s.length) {
+    const ch = s[i];
+    const next = s[i + 1];
+    if (inLineComment) {
+      cur += ch;
+      if (ch === '\n') inLineComment = false;
+      i += 1;
+      continue;
+    }
+    if (inBlockComment) {
+      cur += ch;
+      if (ch === '*' && next === '/') {
+        cur += next;
+        i += 2;
+        inBlockComment = false;
+        continue;
+      }
+      i += 1;
+      continue;
+    }
+    if (!inSingle && !inDouble) {
+      if (ch === '-' && next === '-') {
+        cur += ch + next;
+        i += 2;
+        inLineComment = true;
+        continue;
+      }
+      if (ch === '/' && next === '*') {
+        cur += ch + next;
+        i += 2;
+        inBlockComment = true;
+        continue;
+      }
+    }
+    if (ch === "'" && !inDouble) {
+      cur += ch;
+      if (inSingle && next === "'") {
+        cur += next;
+        i += 2;
+        continue;
+      }
+      inSingle = !inSingle;
+      i += 1;
+      continue;
+    }
+    if (ch === '"' && !inSingle) {
+      cur += ch;
+      inDouble = !inDouble;
+      i += 1;
+      continue;
+    }
+    if (ch === ';' && !inSingle && !inDouble) {
+      const trimmed = cur.trim();
+      if (trimmed) out.push(trimmed);
+      cur = '';
+      i += 1;
+      continue;
+    }
+    cur += ch;
+    i += 1;
+  }
+  const last = cur.trim();
+  if (last) out.push(last);
+  return out;
+}
+
 router.post('/sql/execute', async (req, res) => {
   if (!requireTenant(res)) return;
   try {
@@ -442,23 +518,32 @@ router.post('/sql/execute', async (req, res) => {
       return fail(res, 400, 'query required', 'validation');
     }
 
+    const statements = splitSqlStatements(query);
+    if (!statements.length) {
+      return fail(res, 400, 'query required', 'validation');
+    }
+
     const start = Date.now();
-    const result = await pool.query(query);
+    let result = null;
+    let ranCreate = false;
+    for (const stmt of statements) {
+      result = await pool.query(stmt);
+      const cmd = String(result.command || '').toUpperCase();
+      if (cmd === 'CREATE' || /create\s+table/i.test(stmt)) ranCreate = true;
+    }
     const duration = Date.now() - start;
 
-    const rows = result.rows || [];
+    const rows = result?.rows || [];
     const columns =
       rows.length > 0
         ? Object.keys(rows[0])
-        : (result.fields || []).map((f) => f.name);
+        : (result?.fields || []).map((f) => f.name);
 
-    const cmd = String(result.command || '').toUpperCase();
-    // DML CDC via triggers. Refresh triggers after DDL CREATE TABLE.
-    if (cmd === 'CREATE' || /create\s+table/i.test(query)) {
+    if (ranCreate) {
       await ensureRealtimeTriggers(pool).catch(() => {});
       await notifyChange(pool, instanceIdOf(req), {
         type: 'create',
-        details: `SQL ${cmd || 'DDL'}`,
+        details: `SQL ${String(result?.command || 'DDL').toUpperCase()}`,
         user: req.user?.email,
       });
     }
@@ -467,9 +552,10 @@ router.post('/sql/execute', async (req, res) => {
       ok({
         rows,
         columns,
-        rowCount: result.rowCount,
-        command: result.command,
+        rowCount: result?.rowCount ?? 0,
+        command: result?.command || null,
         duration,
+        statementsRun: statements.length,
       })
     );
   } catch (err) {

@@ -1,848 +1,692 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Play,
-  Save,
-  History,
-  Download,
-  Upload,
-  Settings,
-  Sparkles,
-  Copy,
-  RotateCcw,
-  Database,
-  Table,
   AlertCircle,
   CheckCircle,
   Clock,
-  FileText,
-  Code,
-  Lightbulb,
-  Zap,
+  Copy,
+  Download,
+  History,
   Loader2,
-  ChevronDown,
-  ChevronUp,
-  X,
-  Plus,
+  Play,
+  RotateCcw,
+  Save,
+  Sparkles,
   Trash2,
-  Edit,
-  Eye,
-  EyeOff,
-} from 'lucide-react';
-import InstancePicker from '../components/InstancePicker';
-import { useDatabaseConnections } from '../context/DatabaseConnectionsContext';
-import { apiService } from '../services/api';
+  X,
+} from 'lucide-react'
+import InstancePicker from '../components/InstancePicker'
+import { useDatabaseConnections } from '../context/DatabaseConnectionsContext'
+import { apiService, setActiveInstanceId } from '../services/api'
 
-// SQL Syntax Highlighting Component
-const SqlHighlighter: React.FC<{ code: string; language?: string }> = ({ code, language = 'sql' }) => {
-  const keywords = [
-    'SELECT', 'FROM', 'WHERE', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER',
-    'TABLE', 'INDEX', 'VIEW', 'PROCEDURE', 'FUNCTION', 'TRIGGER', 'DATABASE', 'SCHEMA',
-    'JOIN', 'LEFT', 'RIGHT', 'INNER', 'OUTER', 'ON', 'GROUP', 'BY', 'ORDER', 'HAVING',
-    'UNION', 'ALL', 'DISTINCT', 'AS', 'AND', 'OR', 'NOT', 'IN', 'EXISTS', 'BETWEEN',
-    'LIKE', 'IS', 'NULL', 'TRUE', 'FALSE', 'CASE', 'WHEN', 'THEN', 'ELSE', 'END',
-    'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'TOP', 'LIMIT', 'OFFSET', 'ASC', 'DESC'
-  ];
+type HistoryItem = {
+  id: string
+  query: string
+  timestamp: string
+  duration: number
+  success: boolean
+  error?: string
+}
 
-  const types = [
-    'INT', 'INTEGER', 'BIGINT', 'SMALLINT', 'TINYINT', 'DECIMAL', 'NUMERIC',
-    'FLOAT', 'DOUBLE', 'REAL', 'VARCHAR', 'CHAR', 'TEXT', 'LONGTEXT',
-    'DATE', 'DATETIME', 'TIMESTAMP', 'TIME', 'YEAR', 'BOOLEAN', 'BOOL',
-    'BLOB', 'LONGBLOB', 'JSON', 'UUID'
-  ];
+type SavedQuery = {
+  id: string
+  name: string
+  query: string
+  description?: string
+  createdAt: string
+}
 
-  const highlightCode = (code: string) => {
-    let highlighted = code;
-    
-    // Highlight keywords
-    keywords.forEach(keyword => {
-      const regex = new RegExp(`\\b${keyword}\\b`, 'gi');
-      highlighted = highlighted.replace(regex, `<span class="text-blue-600 font-semibold">${keyword}</span>`);
-    });
-    
-    // Highlight types
-    types.forEach(type => {
-      const regex = new RegExp(`\\b${type}\\b`, 'gi');
-      highlighted = highlighted.replace(regex, `<span class="text-purple-600 font-semibold">${type}</span>`);
-    });
-    
-    // Highlight strings
-    highlighted = highlighted.replace(/'([^']*)'/g, `<span class="text-green-600">'$1'</span>`);
-    highlighted = highlighted.replace(/"([^"]*)"/g, `<span class="text-green-600">"$1"</span>`);
-    
-    // Highlight numbers
-    highlighted = highlighted.replace(/\b(\d+)\b/g, `<span class="text-orange-600">$1</span>`);
-    
-    // Highlight comments
-    highlighted = highlighted.replace(/--.*$/gm, `<span class="text-gray-500 italic">$&</span>`);
-    highlighted = highlighted.replace(/\/\*[\s\S]*?\*\//g, `<span class="text-gray-500 italic">$&</span>`);
-    
-    return highlighted;
-  };
+type QueryResult = {
+  rows: Record<string, unknown>[]
+  columns: string[]
+  rowCount?: number
+  command?: string | null
+  duration?: number
+  statementsRun?: number
+}
 
-  return (
-    <pre className="bg-gray-900 text-gray-100 p-4 rounded-lg overflow-x-auto">
-      <code dangerouslySetInnerHTML={{ __html: highlightCode(code) }} />
-    </pre>
-  );
-};
+const HISTORY_KEY = 'queryHistory'
+const SAVED_KEY = 'savedQueries'
 
-// Query History Item Component
-const QueryHistoryItem: React.FC<{
-  query: string;
-  timestamp: string;
-  duration: number;
-  success: boolean;
-  onSelect: (query: string) => void;
-  onDelete: () => void;
-}> = ({ query, timestamp, duration, success, onSelect, onDelete }) => (
-  <div className="p-3 border-b border-gray-200 hover:bg-gray-50 cursor-pointer">
-    <div className="flex items-center justify-between">
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center space-x-2">
-          {success ? (
-            <CheckCircle size={14} className="text-green-500" />
-          ) : (
-            <AlertCircle size={14} className="text-red-500" />
-          )}
-          <span className="text-sm font-medium text-gray-900 truncate">
-            {query.substring(0, 100)}{query.length > 100 ? '...' : ''}
-          </span>
-        </div>
-        <div className="flex items-center space-x-4 mt-1 text-xs text-gray-500">
-          <span>{timestamp}</span>
-          <span>{duration}ms</span>
-        </div>
-      </div>
-      <div className="flex items-center space-x-2">
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect(query);
-          }}
-          className="p-1 text-gray-400 hover:text-gray-600"
-        >
-          <Edit size={14} />
-        </button>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete();
-          }}
-          className="p-1 text-gray-400 hover:text-red-600"
-        >
-          <Trash2 size={14} />
-        </button>
-      </div>
-    </div>
-  </div>
-);
+function formatCell(value: unknown): string {
+  if (value === null || value === undefined) return 'NULL'
+  if (typeof value === 'object') {
+    try {
+      return JSON.stringify(value)
+    } catch {
+      return String(value)
+    }
+  }
+  return String(value)
+}
 
-// AI Suggestion Component
-const AiSuggestion: React.FC<{
-  suggestion: string;
-  onApply: (suggestion: string) => void;
-  onDismiss: () => void;
-}> = ({ suggestion, onApply, onDismiss }) => (
-  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
-    <div className="flex items-start space-x-3">
-      <Sparkles className="text-blue-600 mt-1" size={16} />
-      <div className="flex-1">
-        <h4 className="text-sm font-medium text-blue-900 mb-2">AI Önerisi</h4>
-        <div className="bg-white border border-blue-200 rounded p-3 mb-3">
-          <code className="text-sm text-gray-800">{suggestion}</code>
-        </div>
-        <div className="flex items-center space-x-2">
-          <button
-            onClick={() => onApply(suggestion)}
-            className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700"
-          >
-            Uygula
-          </button>
-          <button
-            onClick={onDismiss}
-            className="px-3 py-1 text-blue-600 text-sm hover:text-blue-800"
-          >
-            Reddet
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-);
-
-// Result Table Component
-const ResultTable: React.FC<{ data: any[]; columns: string[] }> = ({ data, columns }) => (
-  <div className="overflow-x-auto">
-    <table className="w-full border border-gray-200">
-      <thead className="bg-gray-50">
-        <tr>
-          {columns.map((column, index) => (
-            <th key={index} className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b border-gray-200">
-              {column}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody className="bg-white divide-y divide-gray-200">
-        {data.map((row, rowIndex) => (
-          <tr key={rowIndex} className="hover:bg-gray-50">
-            {columns.map((column, colIndex) => (
-              <td key={colIndex} className="px-4 py-2 text-sm text-gray-900 border-b border-gray-100">
-                {row[column] !== null && row[column] !== undefined ? String(row[column]) : 'NULL'}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-);
+function toCsv(columns: string[], rows: Record<string, unknown>[]): string {
+  const esc = (v: string) => `"${v.replace(/"/g, '""')}"`
+  const header = columns.map(esc).join(',')
+  const body = rows
+    .map((row) => columns.map((c) => esc(formatCell(row[c]))).join(','))
+    .join('\n')
+  return `${header}\n${body}`
+}
 
 const SqlEditorPage: React.FC = () => {
-  const { selectedConnection } = useDatabaseConnections();
-  const instanceKey = selectedConnection?.id || '';
+  const { selectedConnection } = useDatabaseConnections()
+  const instanceKey = selectedConnection?.id || ''
 
-  // State management
-  const [sqlQuery, setSqlQuery] = useState('');
-  const [queryHistory, setQueryHistory] = useState<Array<{
-    id: string;
-    query: string;
-    timestamp: string;
-    duration: number;
-    success: boolean;
-    result?: any;
-    error?: string;
-  }>>([]);
-  const [currentResult, setCurrentResult] = useState<any>(null);
-  const [currentError, setCurrentError] = useState<string | null>(null);
-  const [isExecuting, setIsExecuting] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [showAiSuggestion, setShowAiSuggestion] = useState(false);
-  const [aiSuggestion, setAiSuggestion] = useState('');
-  const [autoComplete, setAutoComplete] = useState<string[]>([]);
-  const [showAutoComplete, setShowAutoComplete] = useState(false);
-  const [autoCompletePosition, setAutoCompletePosition] = useState({ x: 0, y: 0 });
-  const [selectedHistoryIndex, setSelectedHistoryIndex] = useState<number | null>(null);
-  const [savedQueries, setSavedQueries] = useState<Array<{
-    id: string;
-    name: string;
-    query: string;
-    description?: string;
-    createdAt: string;
-  }>>([]);
-  const [showSaveQuery, setShowSaveQuery] = useState(false);
-  const [saveQueryName, setSaveQueryName] = useState('');
-  const [saveQueryDescription, setSaveQueryDescription] = useState('');
-  const [showSavedQueries, setShowSavedQueries] = useState(false);
-  const [showToast, setShowToast] = useState<{type: 'success' | 'error', message: string} | null>(null);
+  const [sqlQuery, setSqlQuery] = useState('SELECT 1 AS ok;')
+  const [queryHistory, setQueryHistory] = useState<HistoryItem[]>([])
+  const [savedQueries, setSavedQueries] = useState<SavedQuery[]>([])
+  const [currentResult, setCurrentResult] = useState<QueryResult | null>(null)
+  const [currentError, setCurrentError] = useState<string | null>(null)
+  const [isExecuting, setIsExecuting] = useState(false)
+  const [showSide, setShowSide] = useState<'history' | 'saved' | null>('history')
+  const [showSaveModal, setShowSaveModal] = useState(false)
+  const [saveName, setSaveName] = useState('')
+  const [saveDescription, setSaveDescription] = useState('')
+  const [aiPrompt, setAiPrompt] = useState('')
+  const [aiBusy, setAiBusy] = useState(false)
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(
+    null
+  )
 
-  // Refs
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const autoCompleteRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
-  // SQL Keywords for autocomplete
-  const sqlKeywords = [
-    'SELECT', 'FROM', 'WHERE', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER',
-    'TABLE', 'INDEX', 'VIEW', 'PROCEDURE', 'FUNCTION', 'TRIGGER', 'DATABASE', 'SCHEMA',
-    'JOIN', 'LEFT', 'RIGHT', 'INNER', 'OUTER', 'ON', 'GROUP', 'BY', 'ORDER', 'HAVING',
-    'UNION', 'ALL', 'DISTINCT', 'AS', 'AND', 'OR', 'NOT', 'IN', 'EXISTS', 'BETWEEN',
-    'LIKE', 'IS', 'NULL', 'TRUE', 'FALSE', 'CASE', 'WHEN', 'THEN', 'ELSE', 'END',
-    'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'TOP', 'LIMIT', 'OFFSET', 'ASC', 'DESC',
-    'INT', 'INTEGER', 'BIGINT', 'SMALLINT', 'TINYINT', 'DECIMAL', 'NUMERIC',
-    'FLOAT', 'DOUBLE', 'REAL', 'VARCHAR', 'CHAR', 'TEXT', 'LONGTEXT',
-    'DATE', 'DATETIME', 'TIMESTAMP', 'TIME', 'YEAR', 'BOOLEAN', 'BOOL',
-    'BLOB', 'LONGBLOB', 'JSON', 'UUID'
-  ];
+  const notify = useCallback((type: 'success' | 'error', message: string) => {
+    setToast({ type, message })
+    window.setTimeout(() => setToast(null), 3200)
+  }, [])
 
-  // Toast notification
-  const showNotification = useCallback((type: 'success' | 'error', message: string) => {
-    setShowToast({ type, message });
-    setTimeout(() => setShowToast(null), 3000);
-  }, []);
-
-  // Load saved queries on mount
   useEffect(() => {
-    loadSavedQueries();
-  }, []);
+    try {
+      const h = localStorage.getItem(HISTORY_KEY)
+      if (h) setQueryHistory(JSON.parse(h))
+      const s = localStorage.getItem(SAVED_KEY)
+      if (s) setSavedQueries(JSON.parse(s))
+    } catch {
+      /* ignore */
+    }
+  }, [])
 
-  // Load query history on mount
   useEffect(() => {
-    loadQueryHistory();
-  }, []);
+    if (instanceKey) setActiveInstanceId(instanceKey)
+  }, [instanceKey])
 
-  // Load saved queries from localStorage
-  const loadSavedQueries = () => {
+  const persistHistory = (next: HistoryItem[]) => {
+    setQueryHistory(next)
     try {
-      const saved = localStorage.getItem('savedQueries');
-      if (saved) {
-        setSavedQueries(JSON.parse(saved));
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(next.slice(0, 100)))
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const persistSaved = (next: SavedQuery[]) => {
+    setSavedQueries(next)
+    try {
+      localStorage.setItem(SAVED_KEY, JSON.stringify(next))
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const getExecutableSql = () => {
+    const el = textareaRef.current
+    if (el) {
+      const { selectionStart, selectionEnd } = el
+      if (selectionStart !== selectionEnd) {
+        const selected = sqlQuery.slice(selectionStart, selectionEnd).trim()
+        if (selected) return selected
       }
-    } catch (error) {
-      console.error('Error loading saved queries:', error);
     }
-  };
+    return sqlQuery.trim()
+  }
 
-  // Load query history from localStorage
-  const loadQueryHistory = () => {
-    try {
-      const history = localStorage.getItem('queryHistory');
-      if (history) {
-        setQueryHistory(JSON.parse(history));
-      }
-    } catch (error) {
-      console.error('Error loading query history:', error);
-    }
-  };
-
-  // Save query history to localStorage
-  const saveQueryHistory = (history: typeof queryHistory) => {
-    try {
-      localStorage.setItem('queryHistory', JSON.stringify(history.slice(-100))); // Keep last 100 queries
-    } catch (error) {
-      console.error('Error saving query history:', error);
-    }
-  };
-
-  // Execute SQL query
   const executeQuery = async () => {
     if (!instanceKey) {
-      showNotification('error', 'Önce bir veritabanı seçin');
-      return;
+      notify('error', 'Önce bir veritabanı seçin')
+      return
     }
-    if (!sqlQuery.trim()) {
-      showNotification('error', 'Lütfen bir SQL sorgusu girin');
-      return;
+    const query = getExecutableSql()
+    if (!query) {
+      notify('error', 'Lütfen bir SQL sorgusu girin')
+      return
     }
 
-    setIsExecuting(true);
-    setCurrentResult(null);
-    setCurrentError(null);
-
-    const startTime = Date.now();
+    setIsExecuting(true)
+    setCurrentResult(null)
+    setCurrentError(null)
+    setActiveInstanceId(instanceKey)
+    const start = Date.now()
 
     try {
-      const result = await apiService.executeSQL(sqlQuery);
-      const duration = Date.now() - startTime;
+      const result = await apiService.executeSQL(query, instanceKey)
+      const duration = Date.now() - start
 
-      if (result.success) {
-        setCurrentResult(result.data);
-        setCurrentError(null);
-        
-        // Add to history
-        const historyItem = {
-          id: Date.now().toString(),
-          query: sqlQuery,
-          timestamp: new Date().toLocaleString('tr-TR'),
-          duration,
-          success: true,
-          result: result.data,
-        };
-        
-        const newHistory = [historyItem, ...queryHistory];
-        setQueryHistory(newHistory);
-        saveQueryHistory(newHistory);
-        
-        showNotification('success', `Sorgu başarıyla çalıştırıldı (${duration}ms)`);
+      if (result.success && result.data) {
+        const data = result.data as QueryResult
+        setCurrentResult({
+          rows: Array.isArray(data.rows) ? data.rows : [],
+          columns: Array.isArray(data.columns) ? data.columns : [],
+          rowCount: data.rowCount,
+          command: data.command,
+          duration: data.duration ?? duration,
+          statementsRun: data.statementsRun,
+        })
+        persistHistory([
+          {
+            id: String(Date.now()),
+            query,
+            timestamp: new Date().toLocaleString('tr-TR'),
+            duration: data.duration ?? duration,
+            success: true,
+          },
+          ...queryHistory,
+        ])
+        const n = Array.isArray(data.rows) ? data.rows.length : 0
+        notify(
+          'success',
+          n > 0
+            ? `${n} satır · ${data.duration ?? duration}ms`
+            : `${data.command || 'OK'} · rowCount ${data.rowCount ?? 0}`
+        )
       } else {
         const errMsg =
           typeof result.error === 'string'
             ? result.error
-            : (result.error as any)?.message || 'Sorgu çalıştırılamadı';
-        setCurrentError(errMsg);
-        setCurrentResult(null);
-        
-        // Add to history with error
-        const historyItem = {
-          id: Date.now().toString(),
-          query: sqlQuery,
+            : (result.error as { message?: string })?.message || 'Sorgu çalıştırılamadı'
+        setCurrentError(errMsg)
+        persistHistory([
+          {
+            id: String(Date.now()),
+            query,
+            timestamp: new Date().toLocaleString('tr-TR'),
+            duration,
+            success: false,
+            error: errMsg,
+          },
+          ...queryHistory,
+        ])
+        notify('error', errMsg)
+      }
+    } catch (error) {
+      const duration = Date.now() - start
+      const errorMessage = error instanceof Error ? error.message : 'Bilinmeyen hata'
+      setCurrentError(errorMessage)
+      persistHistory([
+        {
+          id: String(Date.now()),
+          query,
           timestamp: new Date().toLocaleString('tr-TR'),
           duration,
           success: false,
-          error: errMsg,
-        };
-        
-        const newHistory = [historyItem, ...queryHistory];
-        setQueryHistory(newHistory);
-        saveQueryHistory(newHistory);
-        
-        showNotification('error', errMsg);
-      }
-    } catch (error) {
-      const duration = Date.now() - startTime;
-      const errorMessage = error instanceof Error ? error.message : 'Bilinmeyen hata';
-      
-      setCurrentError(errorMessage);
-      setCurrentResult(null);
-      
-      // Add to history with error
-      const historyItem = {
-        id: Date.now().toString(),
-        query: sqlQuery,
-        timestamp: new Date().toLocaleString('tr-TR'),
-        duration,
-        success: false,
-        error: errorMessage,
-      };
-      
-      const newHistory = [historyItem, ...queryHistory];
-      setQueryHistory(newHistory);
-      saveQueryHistory(newHistory);
-      
-      showNotification('error', 'Sorgu çalıştırılırken hata oluştu');
-    } finally {
-      setIsExecuting(false);
-    }
-  };
-
-  // AI-powered query suggestion
-  const getAiSuggestion = async () => {
-    if (!sqlQuery.trim()) {
-      showNotification('error', 'Lütfen önce bir sorgu girin');
-      return;
-    }
-
-    try {
-      // Simulate AI API call
-      const response = await fetch('/api/ai/suggest', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
+          error: errorMessage,
         },
-        body: JSON.stringify({ query: sqlQuery }),
-      });
-
-      const result = await response.json();
-      
-      if (result.success && result.data) {
-        setAiSuggestion(result.data.suggestion);
-        setShowAiSuggestion(true);
-      } else {
-        showNotification('error', 'AI önerisi alınamadı');
-      }
-    } catch (error) {
-      showNotification('error', 'AI önerisi alınırken hata oluştu');
+        ...queryHistory,
+      ])
+      notify('error', errorMessage)
+    } finally {
+      setIsExecuting(false)
     }
-  };
+  }
 
-  // Apply AI suggestion
-  const applyAiSuggestion = () => {
-    setSqlQuery(aiSuggestion);
-    setShowAiSuggestion(false);
-    showNotification('success', 'AI önerisi uygulandı');
-  };
+  const generateFromAi = async () => {
+    const prompt = aiPrompt.trim() || sqlQuery.trim()
+    if (!prompt) {
+      notify('error', 'AI için bir istek veya SQL yazın')
+      return
+    }
+    setAiBusy(true)
+    try {
+      const res = await apiService.generateSQL(prompt)
+      const sql = (res as any).sql || (res as any).data?.sql
+      if (!sql) {
+        notify('error', 'AI SQL üretemedi')
+        return
+      }
+      setSqlQuery(String(sql))
+      notify('success', 'AI SQL yazıldı — Çalıştır ile deneyin')
+    } catch (e: any) {
+      notify('error', e?.message || 'AI isteği başarısız')
+    } finally {
+      setAiBusy(false)
+    }
+  }
 
-  // Save query
   const saveQuery = () => {
-    if (!saveQueryName.trim()) {
-      showNotification('error', 'Lütfen sorgu için bir isim girin');
-      return;
+    if (!saveName.trim()) {
+      notify('error', 'Sorgu için isim girin')
+      return
     }
-
-    const newQuery = {
-      id: Date.now().toString(),
-      name: saveQueryName,
-      query: sqlQuery,
-      description: saveQueryDescription,
-      createdAt: new Date().toISOString(),
-    };
-
-    const newSavedQueries = [newQuery, ...savedQueries];
-    setSavedQueries(newSavedQueries);
-    
-    try {
-      localStorage.setItem('savedQueries', JSON.stringify(newSavedQueries));
-    } catch (error) {
-      console.error('Error saving query:', error);
+    if (!sqlQuery.trim()) {
+      notify('error', 'Kaydedilecek sorgu boş')
+      return
     }
+    persistSaved([
+      {
+        id: String(Date.now()),
+        name: saveName.trim(),
+        query: sqlQuery,
+        description: saveDescription.trim() || undefined,
+        createdAt: new Date().toISOString(),
+      },
+      ...savedQueries,
+    ])
+    setShowSaveModal(false)
+    setSaveName('')
+    setSaveDescription('')
+    setShowSide('saved')
+    notify('success', 'Sorgu kaydedildi')
+  }
 
-    setShowSaveQuery(false);
-    setSaveQueryName('');
-    setSaveQueryDescription('');
-    showNotification('success', 'Sorgu kaydedildi');
-  };
-
-  // Load saved query
-  const loadSavedQuery = (query: string) => {
-    setSqlQuery(query);
-    setShowSavedQueries(false);
-    showNotification('success', 'Sorgu yüklendi');
-  };
-
-  // Delete saved query
-  const deleteSavedQuery = (id: string) => {
-    const newSavedQueries = savedQueries.filter(q => q.id !== id);
-    setSavedQueries(newSavedQueries);
-    
-    try {
-      localStorage.setItem('savedQueries', JSON.stringify(newSavedQueries));
-    } catch (error) {
-      console.error('Error deleting saved query:', error);
+  const downloadCsv = () => {
+    if (!currentResult?.rows?.length || !currentResult.columns?.length) {
+      notify('error', 'İndirilecek satır yok')
+      return
     }
-    
-    showNotification('success', 'Sorgu silindi');
-  };
+    const csv = toCsv(currentResult.columns, currentResult.rows)
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `query-${Date.now()}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
 
-  // Delete query history item
-  const deleteHistoryItem = (id: string) => {
-    const newHistory = queryHistory.filter(item => item.id !== id);
-    setQueryHistory(newHistory);
-    saveQueryHistory(newHistory);
-    showNotification('success', 'Geçmiş öğesi silindi');
-  };
+  const executeRef = useRef(executeQuery)
+  executeRef.current = executeQuery
 
-  // Auto-complete functionality
-  const handleSqlChange = (value: string) => {
-    setSqlQuery(value);
-    
-    // Simple autocomplete logic
-    const words = value.split(' ');
-    const currentWord = words[words.length - 1] || '';
-    
-    if (currentWord.length > 0) {
-      const suggestions = sqlKeywords.filter(keyword => 
-        keyword.toLowerCase().startsWith(currentWord.toLowerCase())
-      );
-      
-      if (suggestions.length > 0) {
-        setAutoComplete(suggestions);
-        setShowAutoComplete(true);
-      } else {
-        setShowAutoComplete(false);
-      }
-    } else {
-      setShowAutoComplete(false);
-    }
-  };
-
-  // Apply autocomplete suggestion
-  const applyAutoComplete = (suggestion: string) => {
-    const words = sqlQuery.split(' ');
-    words[words.length - 1] = suggestion;
-    setSqlQuery(words.join(' '));
-    setShowAutoComplete(false);
-    
-    if (textareaRef.current) {
-      textareaRef.current.focus();
-    }
-  };
-
-  // Keyboard shortcuts
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey) {
-        switch (e.key) {
-          case 'Enter':
-            e.preventDefault();
-            executeQuery();
-            break;
-          case 's':
-            e.preventDefault();
-            setShowSaveQuery(true);
-            break;
-          case 'h':
-            e.preventDefault();
-            setShowHistory(!showHistory);
-            break;
-        }
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault()
+        void executeRef.current()
       }
-    };
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        setShowSaveModal(true)
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
 
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [sqlQuery, showHistory]);
+  const resultSummary = useMemo(() => {
+    if (!currentResult) return ''
+    const rows = currentResult.rows?.length ?? 0
+    const parts = [
+      rows ? `${rows} satır` : `rowCount ${currentResult.rowCount ?? 0}`,
+      currentResult.command || null,
+      currentResult.duration != null ? `${currentResult.duration}ms` : null,
+      currentResult.statementsRun && currentResult.statementsRun > 1
+        ? `${currentResult.statementsRun} ifade`
+        : null,
+    ].filter(Boolean)
+    return parts.join(' · ')
+  }, [currentResult])
 
   return (
-    <div className="flex h-screen bg-gray-50">
-      {/* Toast Notification */}
-      {showToast && (
-        <div className={`fixed top-4 right-4 z-50 p-4 rounded-lg shadow-lg ${
-          showToast.type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'
-        }`}>
-          <div className="flex items-center space-x-2">
-            {showToast.type === 'success' ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
-            <span>{showToast.message}</span>
-            <button onClick={() => setShowToast(null)} className="ml-2">
-              <X size={16} />
-            </button>
-          </div>
+    <div className="flex min-h-[calc(100dvh-5.5rem)] flex-col gap-3 p-4">
+      {toast && (
+        <div
+          className={`fixed right-4 top-4 z-50 flex items-center gap-2 rounded-lg px-4 py-3 text-sm text-white shadow-lg ${
+            toast.type === 'success' ? 'bg-emerald-600' : 'bg-red-600'
+          }`}
+        >
+          {toast.type === 'success' ? (
+            <CheckCircle className="h-4 w-4" />
+          ) : (
+            <AlertCircle className="h-4 w-4" />
+          )}
+          <span>{toast.message}</span>
+          <button type="button" onClick={() => setToast(null)} className="ml-1">
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
-      {/* Left Sidebar */}
-      <div className="w-80 bg-white border-r border-gray-200 flex flex-col">
-        <div className="border-b border-gray-200 p-3">
-          <h2 className="mb-3 text-lg font-semibold text-gray-900">SQL Editörü</h2>
-          <div className="mb-3 min-w-0">
-            <InstancePicker />
-          </div>
-          
-          <div className="space-y-2">
-            <button
-              onClick={executeQuery}
-              disabled={isExecuting || !sqlQuery.trim() || !instanceKey}
-              className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center space-x-2"
-            >
-              {isExecuting ? <Loader2 className="animate-spin" size={16} /> : <Play size={16} />}
-              <span>Çalıştır (Ctrl+Enter)</span>
-            </button>
-            
-            <button
-              onClick={() => setShowSaveQuery(true)}
-              className="w-full px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 flex items-center justify-center space-x-2"
-            >
-              <Save size={16} />
-              <span>Kaydet (Ctrl+S)</span>
-            </button>
-            
-            <button
-              onClick={() => setShowHistory(!showHistory)}
-              className="w-full px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 flex items-center justify-center space-x-2"
-            >
-              <History size={16} />
-              <span>Geçmiş (Ctrl+H)</span>
-            </button>
-            
-            <button
-              onClick={getAiSuggestion}
-              className="w-full px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 flex items-center justify-center space-x-2"
-            >
-              <Sparkles size={16} />
-              <span>AI Önerisi</span>
-            </button>
-          </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-[14rem] flex-1">
+          <InstancePicker />
         </div>
-
-        {/* History Panel */}
-        {showHistory && (
-          <div className="flex-1 overflow-y-auto">
-            <div className="p-4">
-              <h3 className="text-sm font-medium text-gray-900 mb-3">Sorgu Geçmişi</h3>
-              <div className="space-y-2">
-                {queryHistory.map((item, index) => (
-                  <QueryHistoryItem
-                    key={item.id}
-                    query={item.query}
-                    timestamp={item.timestamp}
-                    duration={item.duration}
-                    success={item.success}
-                    onSelect={(query) => setSqlQuery(query)}
-                    onDelete={() => deleteHistoryItem(item.id)}
-                  />
-                ))}
-                {queryHistory.length === 0 && (
-                  <p className="text-sm text-gray-500 text-center py-4">Henüz sorgu geçmişi yok</p>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Saved Queries Panel */}
-        {showSavedQueries && (
-          <div className="flex-1 overflow-y-auto">
-            <div className="p-4">
-              <h3 className="text-sm font-medium text-gray-900 mb-3">Kaydedilen Sorgular</h3>
-              <div className="space-y-2">
-                {savedQueries.map((query) => (
-                  <div key={query.id} className="p-3 border border-gray-200 rounded-lg hover:bg-gray-50">
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1 min-w-0">
-                        <h4 className="text-sm font-medium text-gray-900 truncate">{query.name}</h4>
-                        {query.description && (
-                          <p className="text-xs text-gray-500 mt-1">{query.description}</p>
-                        )}
-                        <p className="text-xs text-gray-400 mt-1">{query.createdAt}</p>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <button
-                          onClick={() => loadSavedQuery(query.query)}
-                          className="p-1 text-gray-400 hover:text-gray-600"
-                        >
-                          <Edit size={14} />
-                        </button>
-                        <button
-                          onClick={() => deleteSavedQuery(query.id)}
-                          className="p-1 text-gray-400 hover:text-red-600"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-                {savedQueries.length === 0 && (
-                  <p className="text-sm text-gray-500 text-center py-4">Henüz kaydedilen sorgu yok</p>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={() => void executeQuery()}
+          disabled={isExecuting || !instanceKey || !sqlQuery.trim()}
+          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+        >
+          {isExecuting ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Play className="h-4 w-4" />
+          )}
+          Çalıştır
+          <span className="hidden text-xs opacity-80 sm:inline">(⌘/Ctrl+Enter)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowSaveModal(true)}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+        >
+          <Save className="h-4 w-4" /> Kaydet
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            setShowSide((s) => (s === 'history' ? null : 'history'))
+          }
+          className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
+            showSide === 'history'
+              ? 'border-blue-300 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200'
+              : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+          }`}
+        >
+          <History className="h-4 w-4" /> Geçmiş
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowSide((s) => (s === 'saved' ? null : 'saved'))}
+          className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
+            showSide === 'saved'
+              ? 'border-blue-300 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200'
+              : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+          }`}
+        >
+          <Save className="h-4 w-4" /> Kayıtlı
+        </button>
+        <button
+          type="button"
+          onClick={downloadCsv}
+          disabled={!currentResult?.rows?.length}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+        >
+          <Download className="h-4 w-4" /> CSV
+        </button>
       </div>
 
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col">
-        {/* SQL Editor */}
-        <div className="flex-1 p-4">
-          <div className="bg-white rounded-lg border border-gray-200 h-full flex flex-col">
-            <div className="p-4 border-b border-gray-200">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium text-gray-900">SQL Sorgusu</h3>
-                <div className="flex items-center space-x-2">
-                  <button
-                    onClick={() => setSqlQuery('')}
-                    className="p-2 text-gray-400 hover:text-gray-600"
-                    title="Temizle"
-                  >
-                    <RotateCcw size={16} />
-                  </button>
-                  <button
-                    onClick={() => navigator.clipboard.writeText(sqlQuery)}
-                    className="p-2 text-gray-400 hover:text-gray-600"
-                    title="Kopyala"
-                  >
-                    <Copy size={16} />
-                  </button>
-                </div>
+      {!instanceKey && (
+        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+          SQL çalıştırmak için üstten bir instance seçin.
+        </p>
+      )}
+
+      <div className="flex min-h-0 flex-1 gap-3">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+          <div className="flex min-h-[12rem] flex-[1.1] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 dark:border-slate-800">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  SQL
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Seçili metin varsa yalnızca o çalışır · birden fazla ifade `;` ile ayrılabilir
+                </p>
+              </div>
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  title="Temizle"
+                  onClick={() => setSqlQuery('')}
+                  className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  title="Kopyala"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(sqlQuery)
+                    notify('success', 'Kopyalandı')
+                  }}
+                  className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                >
+                  <Copy className="h-4 w-4" />
+                </button>
               </div>
             </div>
-            
-            <div className="flex-1 p-4 relative">
-              <textarea
-                ref={textareaRef}
-                value={sqlQuery}
-                onChange={(e) => handleSqlChange(e.target.value)}
-                placeholder="SQL sorgunuzu buraya yazın..."
-                className="w-full h-full resize-none border-0 focus:ring-0 focus:outline-none font-mono text-sm"
-                style={{ fontFamily: 'Monaco, Menlo, "Ubuntu Mono", monospace' }}
+            <textarea
+              ref={textareaRef}
+              value={sqlQuery}
+              onChange={(e) => setSqlQuery(e.target.value)}
+              spellCheck={false}
+              placeholder="SELECT * FROM ..."
+              className="min-h-0 flex-1 resize-none border-0 bg-transparent px-3 py-3 font-mono text-sm text-slate-900 outline-none focus:ring-0 dark:text-slate-100"
+              style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' }}
+            />
+            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-3 py-2 dark:border-slate-800">
+              <Sparkles className="h-3.5 w-3.5 text-violet-600" />
+              <input
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                placeholder="AI: örn. son 10 siparişi listele"
+                className="min-w-[12rem] flex-1 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
               />
-              
-              {/* Auto-complete dropdown */}
-              {showAutoComplete && autoComplete.length > 0 && (
-                <div
-                  ref={autoCompleteRef}
-                  className="absolute bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto z-10"
-                  style={{
-                    top: '2rem',
-                    left: '1rem',
-                    minWidth: '200px'
-                  }}
-                >
-                  {autoComplete.map((suggestion, index) => (
-                    <button
-                      key={index}
-                      onClick={() => applyAutoComplete(suggestion)}
-                      className="w-full px-3 py-2 text-left hover:bg-gray-100 text-sm"
-                    >
-                      {suggestion}
-                    </button>
-                  ))}
-                </div>
+              <button
+                type="button"
+                disabled={aiBusy}
+                onClick={() => void generateFromAi()}
+                className="inline-flex items-center gap-1.5 rounded-md bg-violet-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-violet-700 disabled:opacity-50"
+              >
+                {aiBusy ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                AI’dan yaz
+              </button>
+            </div>
+          </div>
+
+          <div className="flex min-h-[10rem] flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 dark:border-slate-800">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Sonuç
+              </h3>
+              {resultSummary && (
+                <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                  <Clock className="h-3 w-3" />
+                  {resultSummary}
+                </span>
               )}
             </div>
+
+            {currentError && (
+              <div className="m-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+                <div className="mb-1 flex items-center gap-2 font-medium">
+                  <AlertCircle className="h-4 w-4" /> Hata
+                </div>
+                <pre className="whitespace-pre-wrap font-mono text-xs">{currentError}</pre>
+              </div>
+            )}
+
+            {!currentError && !currentResult && (
+              <p className="p-4 text-sm text-slate-500">
+                Henüz sonuç yok. Sorgu yazıp Çalıştır’a basın.
+              </p>
+            )}
+
+            {currentResult && currentResult.rows.length > 0 && (
+              <div className="min-h-0 flex-1 overflow-auto">
+                <table className="w-full border-collapse text-left text-sm">
+                  <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-950">
+                    <tr>
+                      {currentResult.columns.map((col) => (
+                        <th
+                          key={col}
+                          className="border-b border-slate-200 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800"
+                        >
+                          {col}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {currentResult.rows.map((row, i) => (
+                      <tr
+                        key={i}
+                        className="border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/40"
+                      >
+                        {currentResult.columns.map((col) => (
+                          <td
+                            key={col}
+                            className="max-w-[20rem] truncate px-3 py-1.5 font-mono text-xs text-slate-800 dark:text-slate-200"
+                            title={formatCell(row[col])}
+                          >
+                            {formatCell(row[col])}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {currentResult && currentResult.rows.length === 0 && !currentError && (
+              <p className="p-4 text-sm text-slate-600 dark:text-slate-300">
+                {currentResult.command
+                  ? `Komut: ${currentResult.command} · etkilenen satır: ${currentResult.rowCount ?? 0}`
+                  : 'Sonuç satırı yok'}
+              </p>
+            )}
           </div>
         </div>
 
-        {/* AI Suggestion */}
-        {showAiSuggestion && (
-          <div className="px-4 pb-4">
-            <AiSuggestion
-              suggestion={aiSuggestion}
-              onApply={applyAiSuggestion}
-              onDismiss={() => setShowAiSuggestion(false)}
-            />
-          </div>
-        )}
-
-        {/* Results */}
-        {currentResult && (
-          <div className="border-t border-gray-200 p-4">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-medium text-gray-900">Sonuç</h3>
-              <span className="text-xs text-gray-500">
-                {Array.isArray(currentResult?.rows)
-                  ? `${currentResult.rows.length} satır`
-                  : Array.isArray(currentResult)
-                    ? `${currentResult.length} satır`
-                    : ''}
-                {currentResult?.duration != null ? ` · ${currentResult.duration}ms` : ''}
-              </span>
+        {showSide && (
+          <aside className="flex w-72 shrink-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 dark:border-slate-800">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {showSide === 'history' ? 'Geçmiş' : 'Kayıtlı sorgular'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowSide(null)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
-            {Array.isArray(currentResult?.rows) && currentResult.rows.length > 0 ? (
-              <ResultTable
-                data={currentResult.rows}
-                columns={
-                  currentResult.columns?.length
-                    ? currentResult.columns
-                    : Object.keys(currentResult.rows[0])
-                }
-              />
-            ) : Array.isArray(currentResult) && currentResult.length > 0 ? (
-              <ResultTable
-                data={currentResult}
-                columns={Object.keys(currentResult[0])}
-              />
-            ) : (
-              <div className="text-sm text-gray-600 bg-gray-50 border rounded p-3">
-                {currentResult?.command
-                  ? `Komut: ${currentResult.command} (rowCount: ${currentResult.rowCount ?? 0})`
-                  : 'Sonuç satırı yok'}
-              </div>
-            )}
-          </div>
-        )}
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {showSide === 'history' &&
+                (queryHistory.length === 0 ? (
+                  <p className="p-3 text-xs text-slate-500">Henüz geçmiş yok</p>
+                ) : (
+                  queryHistory.map((item) => (
+                    <div
+                      key={item.id}
+                      className="border-b border-slate-100 px-3 py-2 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/40"
+                    >
+                      <button
+                        type="button"
+                        className="w-full text-left"
+                        onClick={() => setSqlQuery(item.query)}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          {item.success ? (
+                            <CheckCircle className="h-3.5 w-3.5 text-emerald-500" />
+                          ) : (
+                            <AlertCircle className="h-3.5 w-3.5 text-red-500" />
+                          )}
+                          <span className="truncate font-mono text-xs text-slate-800 dark:text-slate-200">
+                            {item.query}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[10px] text-slate-400">
+                          {item.timestamp} · {item.duration}ms
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        className="mt-1 text-slate-400 hover:text-red-600"
+                        onClick={() =>
+                          persistHistory(queryHistory.filter((h) => h.id !== item.id))
+                        }
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))
+                ))}
 
-        {/* Error */}
-        {currentError && (
-          <div className="p-4 border-t border-gray-200">
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-              <div className="flex items-center space-x-2">
-                <AlertCircle className="text-red-500" size={16} />
-                <h3 className="text-sm font-medium text-red-900">Hata</h3>
-              </div>
-              <p className="mt-2 text-sm text-red-700">{currentError}</p>
+              {showSide === 'saved' &&
+                (savedQueries.length === 0 ? (
+                  <p className="p-3 text-xs text-slate-500">Kayıtlı sorgu yok</p>
+                ) : (
+                  savedQueries.map((q) => (
+                    <div
+                      key={q.id}
+                      className="border-b border-slate-100 px-3 py-2 dark:border-slate-800"
+                    >
+                      <button
+                        type="button"
+                        className="w-full text-left"
+                        onClick={() => setSqlQuery(q.query)}
+                      >
+                        <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                          {q.name}
+                        </p>
+                        {q.description && (
+                          <p className="text-[11px] text-slate-500">{q.description}</p>
+                        )}
+                        <p className="mt-1 truncate font-mono text-[10px] text-slate-400">
+                          {q.query}
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        className="mt-1 text-slate-400 hover:text-red-600"
+                        onClick={() =>
+                          persistSaved(savedQueries.filter((s) => s.id !== q.id))
+                        }
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))
+                ))}
             </div>
-          </div>
+          </aside>
         )}
       </div>
 
-      {/* Save Query Modal */}
-      {showSaveQuery && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-96">
-            <h3 className="text-lg font-medium text-gray-900 mb-4">Sorguyu Kaydet</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">İsim</label>
+      {showSaveModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-slate-900">
+            <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+              Sorguyu kaydet
+            </h3>
+            <div className="mt-4 space-y-3">
+              <label className="block text-xs text-slate-500">
+                İsim
                 <input
-                  type="text"
-                  value={saveQueryName}
-                  onChange={(e) => setSaveQueryName(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  placeholder="Sorgu ismi"
+                  value={saveName}
+                  onChange={(e) => setSaveName(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  placeholder="Örn. Aktif kullanıcılar"
                 />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Açıklama</label>
+              </label>
+              <label className="block text-xs text-slate-500">
+                Açıklama
                 <textarea
-                  value={saveQueryDescription}
-                  onChange={(e) => setSaveQueryDescription(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  placeholder="Sorgu açıklaması (opsiyonel)"
+                  value={saveDescription}
+                  onChange={(e) => setSaveDescription(e.target.value)}
                   rows={3}
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  placeholder="Opsiyonel"
                 />
-              </div>
+              </label>
             </div>
-            <div className="flex items-center justify-end space-x-3 mt-6">
+            <div className="mt-5 flex justify-end gap-2">
               <button
-                onClick={() => setShowSaveQuery(false)}
-                className="px-4 py-2 text-gray-600 hover:text-gray-800"
+                type="button"
+                onClick={() => setShowSaveModal(false)}
+                className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 İptal
               </button>
               <button
+                type="button"
                 onClick={saveQuery}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
               >
                 Kaydet
               </button>
@@ -851,7 +695,7 @@ const SqlEditorPage: React.FC = () => {
         </div>
       )}
     </div>
-  );
-};
+  )
+}
 
-export default SqlEditorPage; 
+export default SqlEditorPage

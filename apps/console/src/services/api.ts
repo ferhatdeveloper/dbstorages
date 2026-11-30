@@ -281,13 +281,14 @@ class ApiService {
     );
   }
 
-  async executeSQL(query: string) {
-    const instanceId = getActiveInstanceId();
-    return this.request<ApiResponse<any>>(`${NODE_API_BASE}/sql/execute`, {
+  async executeSQL(query: string, instanceId?: string | null) {
+    const id = instanceId || getActiveInstanceId();
+    if (id) setActiveInstanceId(id);
+    return this.request<ApiResponse<any>>(`${NODE_API_BASE}/db/sql/execute`, {
       method: 'POST',
       body: JSON.stringify({
         query,
-        ...(instanceId ? { instanceId } : {}),
+        ...(id ? { instanceId: id } : {}),
       }),
     });
   }
