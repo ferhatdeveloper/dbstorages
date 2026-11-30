@@ -4,6 +4,7 @@ import {
   apiService,
   useAuth,
   useCurrency,
+  useLocale,
   CONSOLE_URL,
   SIZE_FAMILIES,
   VPS_POPULAR_FALLBACK,
@@ -32,6 +33,7 @@ function diskGb(p: VpsServerType) {
 }
 
 const CloudPage: React.FC = () => {
+  const { t } = useLocale()
   const { formatAmount } = useCurrency()
   const { isAuthenticated } = useAuth()
   const cloudHref = `${CONSOLE_URL}/cloud/servers`
@@ -82,16 +84,12 @@ const CloudPage: React.FC = () => {
       <section className="hz-hero hz-vps-hero">
         <div className="hz-hero-inner">
           <div className="hz-hero-copy">
-            <span className="hz-pill">Cloud sunucu</span>
-            <h1>Cloud sunucunuzu dakikalar içinde açın</h1>
-            <p>
-              Şeffaf EUR fiyat, net kaynaklar. VPS kart sepetinde satılmaz —
-              giriş yapıp Console → Cloud panelinden region, image ve SSH ile
-              açın.
-            </p>
+            <span className="hz-pill">{t('web.cloud.pill')}</span>
+            <h1>{t('web.cloud.heroTitle')}</h1>
+            <p>{t('web.cloud.heroBody')}</p>
             <div className="hz-vps-hero-actions">
               <a href="#vps-plans" className="hz-btn-ghost">
-                Planları gör
+                {t('web.cloud.seePlans')}
                 <ArrowRight size={18} />
               </a>
               <button
@@ -99,7 +97,7 @@ const CloudPage: React.FC = () => {
                 className="hz-btn-solid hz-btn-on-hero"
                 onClick={openConsole}
               >
-                Console’da aç
+                {t('web.cloud.openConsole')}
               </button>
             </div>
           </div>
@@ -128,33 +126,36 @@ const CloudPage: React.FC = () => {
       </section>
 
       <main>
-        <section className="hz-vps-trust" aria-label="Öne çıkanlar">
+        <section className="hz-vps-trust" aria-label={t('web.home.benefitsAria')}>
           <div>
             <Check size={16} />
-            <span>EUR perakende · şeffaf markup</span>
+            <span>{t('web.cloud.trust1')}</span>
           </div>
           <div>
             <Check size={16} />
-            <span>Avrupa region · GDPR</span>
+            <span>{t('web.cloud.trust2')}</span>
           </div>
           <div>
             <Check size={16} />
-            <span>Firewall, volume, SSH key</span>
+            <span>{t('web.cloud.trust3')}</span>
           </div>
           <div>
             <Check size={16} />
-            <span>Panelden provision (sepet dışı)</span>
+            <span>{t('web.cloud.trust4')}</span>
           </div>
         </section>
 
         <section id="vps-plans" className="hz-section hz-vps-section">
-          <h2 className="hz-section-title">Sunucu aileleri</h2>
+          <h2 className="hz-section-title">{t('web.cloud.families')}</h2>
           <p className="hz-section-lead">
-            {activeFamilyMeta?.descriptionTr ||
-              'İhtiyacınıza göre aile seçin. Fiyatlar aylık perakende EUR. Ödeme ve açılış Console üzerinden.'}
+            {activeFamilyMeta?.descriptionTr || t('web.cloud.familiesLead')}
           </p>
 
-          <div className="hz-vps-filters" role="tablist" aria-label="Sunucu ailesi">
+          <div
+            className="hz-vps-filters"
+            role="tablist"
+            aria-label={t('web.cloud.families')}
+          >
             <button
               type="button"
               role="tab"
@@ -162,7 +163,7 @@ const CloudPage: React.FC = () => {
               className={family === 'all' ? 'is-active' : undefined}
               onClick={() => setFamily('all')}
             >
-              Tümü
+              {t('web.cloud.all')}
             </button>
             {SIZE_FAMILIES.map((f) => (
               <button
@@ -188,7 +189,9 @@ const CloudPage: React.FC = () => {
                   key={p.name}
                   className={`hz-vps-card${isHot ? ' is-featured' : ''}`}
                 >
-                  {isHot ? <span className="hz-vps-badge">Önerilen</span> : null}
+                  {isHot ? (
+                    <span className="hz-vps-badge">{t('web.cloud.recommended')}</span>
+                  ) : null}
                   <p className="hz-vps-card-family">
                     {SIZE_FAMILIES.find((f) => f.id === planFamily(p))?.label ||
                       planFamily(p).toUpperCase()}
@@ -200,7 +203,7 @@ const CloudPage: React.FC = () => {
 
                   <p className="hz-vps-card-price">
                     {formatAmount(p.priceRetailMonthly, 'EUR')}
-                    <span>/ay</span>
+                    <span>{t('web.cloud.perMonth')}</span>
                   </p>
 
                   <dl className="hz-vps-metrics">
@@ -221,7 +224,7 @@ const CloudPage: React.FC = () => {
                     </div>
                     <div>
                       <Network size={15} aria-hidden />
-                      <dt>Trafik</dt>
+                      <dt>{t('web.cloud.traffic')}</dt>
                       <dd>
                         {p.trafficTb != null ? `${p.trafficTb} TB` : '—'}
                       </dd>
@@ -233,7 +236,7 @@ const CloudPage: React.FC = () => {
                     className="hz-btn-solid hz-vps-card-cta"
                     onClick={openConsole}
                   >
-                    Console’da aç
+                    {t('web.cloud.openConsole')}
                     <ArrowRight size={16} />
                   </button>
                 </article>
@@ -242,18 +245,18 @@ const CloudPage: React.FC = () => {
           </div>
 
           {filtered.length === 0 ? (
-            <p className="hz-vps-empty">Bu ailede plan yok.</p>
+            <p className="hz-vps-empty">{t('web.cloud.empty')}</p>
           ) : (
             <div className="hz-vps-table-wrap">
               <table className="hz-vps-table">
                 <thead>
                   <tr>
-                    <th>Plan</th>
+                    <th>{t('web.cloud.colPlan')}</th>
                     <th>vCPU</th>
                     <th>RAM</th>
                     <th>Disk</th>
-                    <th>Trafik</th>
-                    <th>Fiyat</th>
+                    <th>{t('web.cloud.traffic')}</th>
+                    <th>{t('web.cloud.colPrice')}</th>
                     <th />
                   </tr>
                 </thead>
@@ -280,7 +283,7 @@ const CloudPage: React.FC = () => {
                       </td>
                       <td className="hz-td-price">
                         {formatAmount(p.priceRetailMonthly, 'EUR')}
-                        <span>/ay</span>
+                        <span>{t('web.cloud.perMonth')}</span>
                       </td>
                       <td>
                         <button
@@ -301,14 +304,11 @@ const CloudPage: React.FC = () => {
         </section>
 
         <section className="hz-cta-band">
-          <h2>Kendi cloud sunucunuzu panelden açın</h2>
-          <p>
-            VPS, web sepeti / kart (Polar) ödemesine dahil değildir. Console →
-            Cloud üzerinden provision edin.
-          </p>
+          <h2>{t('web.cloud.ctaTitle')}</h2>
+          <p>{t('web.cloud.ctaBody')}</p>
           <div className="hz-vps-hero-actions" style={{ justifyContent: 'center' }}>
             <button type="button" className="hz-btn-solid" onClick={openConsole}>
-              Console → Cloud
+              {t('web.cloud.ctaBtn')}
               <ArrowRight size={18} />
             </button>
           </div>

@@ -14,6 +14,7 @@ import {
   EyeIcon,
   EyeSlashIcon
 } from '@heroicons/react/24/outline';
+import { useLocale } from '@graphcore/shared';
 import { api } from '../services/api';
 import { useDatabaseConnections } from '../context/DatabaseConnectionsContext';
 import { useNavigate } from 'react-router-dom';
@@ -40,6 +41,7 @@ interface Connection {
 }
 
 const ConnectionsPage: React.FC = () => {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const {
     connections: ctxConnections,
@@ -286,7 +288,7 @@ const ConnectionsPage: React.FC = () => {
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Veritabanı Bağlantıları</h1>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">{t('studio.connections.title')}</h1>
           <p className="text-gray-600">Çoklu veritabanı bağlantılarını yönetin ve izleyin</p>
         </div>
 

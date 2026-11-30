@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, Loader2, Pencil, Plus } from 'lucide-react'
+import { useLocale } from '@graphcore/shared'
 import { apiService } from '../services/api'
 
 const STORAGE_KEY = 'graphcore_active_project'
@@ -19,6 +20,7 @@ type Project = { id: string; name: string; env?: string; tenantId?: string }
  * Compact project switcher for the Studio sidebar.
  */
 const ProjectSwitcher: React.FC = () => {
+  const { t } = useLocale()
   const [projects, setProjects] = useState<Project[]>([])
   const [activeId, setActiveId] = useState<string | null>(getActiveProjectId())
   const [open, setOpen] = useState(false)
@@ -52,13 +54,13 @@ const ProjectSwitcher: React.FC = () => {
         if (cancelled) return
         applyList(res.projects || [])
       } catch (err: any) {
-        if (!cancelled) setError(err?.message || 'Projeler yüklenemedi')
+        if (!cancelled) setError(err?.message || t('project.loadError'))
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [applyList])
+  }, [applyList, t])
 
   useEffect(() => {
     if (!open) return
@@ -88,7 +90,7 @@ const ProjectSwitcher: React.FC = () => {
 
   const renameActive = async () => {
     if (!active) return
-    const name = window.prompt('Proje adı', active.name)
+    const name = window.prompt(t('project.renamePrompt'), active.name)
     if (!name || !name.trim() || name.trim() === active.name) return
     setBusy(true)
     setError(null)
@@ -96,7 +98,7 @@ const ProjectSwitcher: React.FC = () => {
       await apiService.updateProject(active.id, { name: name.trim() })
       await reload()
     } catch (err: any) {
-      setError(err?.message || 'Yeniden adlandırılamadı')
+      setError(err?.message || t('project.renameFailed'))
     } finally {
       setBusy(false)
     }
@@ -112,14 +114,16 @@ const ProjectSwitcher: React.FC = () => {
         tenantId = m.memberships?.[0]?.tenant_id || m.memberships?.[0]?.tenantId
       }
       if (!tenantId) {
-        setError('Tenant bulunamadı — proje oluşturulamadı')
+        setError(t('project.noTenant'))
         return
       }
-      const name = window.prompt('Yeni proje adı', 'Yeni proje')
+      const name = window.prompt(
+        t('project.createNamePrompt'),
+        t('project.createNameDefault')
+      )
       if (!name?.trim()) return
       const env =
-        window.prompt('Ortam (dev / staging / prod)', active?.env || 'dev') ||
-        'dev'
+        window.prompt(t('project.envPrompt'), active?.env || 'dev') || 'dev'
       const res = await apiService.createProject({
         tenantId,
         name: name.trim(),
@@ -133,7 +137,7 @@ const ProjectSwitcher: React.FC = () => {
       await reload()
       setOpen(false)
     } catch (err: any) {
-      setError(err?.message || 'Proje oluşturulamadı')
+      setError(err?.message || t('project.createFailed'))
     } finally {
       setBusy(false)
     }
@@ -150,7 +154,7 @@ const ProjectSwitcher: React.FC = () => {
   if (!projects.length) {
     return (
       <div className="rounded-md border border-dashed border-slate-200 px-2.5 py-2 text-[11px] text-slate-500 dark:border-slate-700">
-        <p className="mb-2">Henüz proje yok</p>
+        <p className="mb-2">{t('project.empty')}</p>
         <button
           type="button"
           disabled={busy}
@@ -158,7 +162,7 @@ const ProjectSwitcher: React.FC = () => {
           className="inline-flex items-center gap-1 rounded-md bg-blue-700 px-2 py-1 text-[11px] font-medium text-white dark:bg-red-600"
         >
           {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
-          Proje oluştur
+          {t('project.create')}
         </button>
         {error && <p className="mt-1 text-amber-700 dark:text-amber-300">{error}</p>}
       </div>
@@ -176,7 +180,7 @@ const ProjectSwitcher: React.FC = () => {
       >
         <div className="min-w-0">
           <div className="truncate text-[13px] font-semibold text-slate-800 dark:text-slate-100">
-            {active?.name || 'Proje'}
+            {active?.name || t('project.fallbackName')}
           </div>
           <div className="mt-0.5 flex items-center gap-1.5">
             <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -219,7 +223,7 @@ const ProjectSwitcher: React.FC = () => {
               onClick={() => void renameActive()}
               className="flex flex-1 items-center justify-center gap-1 px-2 py-2 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
             >
-              <Pencil className="h-3 w-3" /> Yeniden adlandır
+              <Pencil className="h-3 w-3" /> {t('project.rename')}
             </button>
             <button
               type="button"
@@ -227,7 +231,7 @@ const ProjectSwitcher: React.FC = () => {
               onClick={() => void createProject()}
               className="flex flex-1 items-center justify-center gap-1 border-l border-slate-100 px-2 py-2 text-[11px] font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-slate-800 dark:text-red-400 dark:hover:bg-red-600/10"
             >
-              <Plus className="h-3 w-3" /> Yeni proje
+              <Plus className="h-3 w-3" /> {t('project.new')}
             </button>
           </div>
           {error && (

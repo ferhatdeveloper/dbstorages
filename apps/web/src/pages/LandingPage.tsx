@@ -1,34 +1,11 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, Check, ChevronRight } from 'lucide-react'
-import { apiService, useCurrency } from '@graphcore/shared'
+import { apiService, useCurrency, useLocale } from '@graphcore/shared'
 import MarketingShell from '../components/MarketingShell'
 import { useCart } from '../context/CartContext'
 import { cartPath } from '../lib/cartPlans'
 import { localDomainSuggest } from '../lib/domainSuggestLocal'
-
-const BENEFITS = [
-  {
-    title: 'Database',
-    sub: 'Şeffaf Database paketleri',
-    href: '/database',
-  },
-  {
-    title: 'Domain',
-    sub: 'Alan adı sorgula ve sepete ekle',
-    href: '/domains',
-  },
-  {
-    title: 'Avrupa altyapı',
-    sub: 'GDPR uyumlu bölgeler',
-    href: '/cloud',
-  },
-  {
-    title: 'Kolay kullanım',
-    sub: 'Panelden saniyeler içinde açın',
-    href: '/register',
-  },
-]
 
 type DomainRow = {
   name: string
@@ -39,6 +16,7 @@ type DomainRow = {
 }
 
 const LandingPage: React.FC = () => {
+  const { t } = useLocale()
   const { addItem } = useCart()
   const { formatCents, currency } = useCurrency()
   const navigate = useNavigate()
@@ -47,6 +25,32 @@ const LandingPage: React.FC = () => {
   const [domainBusy, setDomainBusy] = useState(false)
   const [domainError, setDomainError] = useState('')
   const [domainToast, setDomainToast] = useState('')
+
+  const benefits = useMemo(
+    () => [
+      {
+        title: t('web.home.b1Title'),
+        sub: t('web.home.b1Sub'),
+        href: '/database',
+      },
+      {
+        title: t('web.home.b2Title'),
+        sub: t('web.home.b2Sub'),
+        href: '/domains',
+      },
+      {
+        title: t('web.home.b3Title'),
+        sub: t('web.home.b3Sub'),
+        href: '/cloud',
+      },
+      {
+        title: t('web.home.b4Title'),
+        sub: t('web.home.b4Sub'),
+        href: '/register',
+      },
+    ],
+    [t]
+  )
 
   const priceFor = (row: DomainRow) =>
     String(currency || '').toUpperCase() === 'TRY'
@@ -70,7 +74,7 @@ const LandingPage: React.FC = () => {
     } catch {
       const fallback = localDomainSuggest(domainQ.trim()) as DomainRow[]
       setDomainRows(fallback)
-      if (!fallback.length) setDomainError('Sorgulanamadı')
+      if (!fallback.length) setDomainError(t('web.home.searchFailed'))
     } finally {
       setDomainBusy(false)
     }
@@ -90,7 +94,7 @@ const LandingPage: React.FC = () => {
       years: 1,
       meta: { tld: row.tld },
     })
-    setDomainToast(`${fqdn} sepete eklendi`)
+    setDomainToast(t('web.home.addedCart', { name: fqdn }))
     navigate('/cart')
   }
 
@@ -104,13 +108,13 @@ const LandingPage: React.FC = () => {
                 <span className="hz-brand-hero-db">db</span>
                 <span className="hz-brand-hero-rest">storages</span>
               </p>
-              <h1>Cloud hosting &amp; managed database</h1>
-              <p>
-                Zorlu projelerinizin hak ettiği sade ve güçlü bulut. Kolay,
-                esnek ve güvenli — sunucu ile yönetilen Database aynı panelde.
-              </p>
-              <Link to={cartPath({ plan: 'starter', interval: 'month' })} className="hz-btn-ghost">
-                Paketi sepete ekle
+              <h1>{t('web.home.heroTitle')}</h1>
+              <p>{t('web.home.heroBody')}</p>
+              <Link
+                to={cartPath({ plan: 'starter', interval: 'month' })}
+                className="hz-btn-ghost"
+              >
+                {t('web.home.addPlan')}
                 <ArrowRight size={18} />
               </Link>
             </div>
@@ -128,12 +132,12 @@ const LandingPage: React.FC = () => {
           <div className="hz-hero-cut" aria-hidden />
         </section>
 
-        <section className="hz-domain-bridge" aria-label="Domain sorgula">
+        <section className="hz-domain-bridge" aria-label={t('web.home.findDomain')}>
           <div className="hz-domain-card">
             <div className="hz-domain-card-head">
-              <h2>Alan adınızı bulun</h2>
+              <h2>{t('web.home.findDomain')}</h2>
               <Link to="/domains" className="hz-domain-more">
-                Tüm uzantılar
+                {t('web.home.allTlds')}
                 <ChevronRight size={16} />
               </Link>
             </div>
@@ -142,21 +146,21 @@ const LandingPage: React.FC = () => {
                 type="search"
                 value={domainQ}
                 onChange={(e) => setDomainQ(e.target.value)}
-                placeholder="ornek.com"
-                aria-label="Domain sorgusu"
+                placeholder={t('web.home.domainPh')}
+                aria-label={t('web.home.domainAria')}
               />
               <button
                 type="submit"
                 className="hz-domain-submit"
                 disabled={domainBusy || !domainQ.trim()}
               >
-                {domainBusy ? '…' : 'Sorgula'}
+                {domainBusy ? '…' : t('web.home.search')}
               </button>
             </form>
             {domainError && <p className="hz-domain-msg is-err">{domainError}</p>}
             {domainToast && (
               <p className="hz-domain-msg is-ok">
-                {domainToast} — <Link to="/cart">Sepete git</Link>
+                {domainToast} — <Link to="/cart">{t('web.home.goCart')}</Link>
               </p>
             )}
             {domainRows.length > 0 && (
@@ -166,7 +170,9 @@ const LandingPage: React.FC = () => {
                     <div className="hz-domain-list-name">
                       <strong>{row.name}</strong>
                       <span className={row.available ? 'is-ok' : 'is-taken'}>
-                        {row.available ? 'Müsait' : 'Kayıtlı'}
+                        {row.available
+                          ? t('web.home.available')
+                          : t('web.home.taken')}
                       </span>
                     </div>
                     <div className="hz-domain-list-actions">
@@ -179,7 +185,7 @@ const LandingPage: React.FC = () => {
                             minimumFractionDigits: 0,
                           }
                         )}
-                        <small>/yıl</small>
+                        <small>{t('web.home.perYear')}</small>
                       </span>
                       <button
                         type="button"
@@ -187,7 +193,7 @@ const LandingPage: React.FC = () => {
                         disabled={!row.available}
                         onClick={() => addDomain(row)}
                       >
-                        Sepete ekle
+                        {t('web.home.addToCart')}
                       </button>
                     </div>
                   </li>
@@ -197,9 +203,9 @@ const LandingPage: React.FC = () => {
           </div>
         </section>
 
-        <section className="hz-benefits" aria-label="Öne çıkanlar">
-          {BENEFITS.map((b) => (
-            <Link key={b.title} to={b.href} className="hz-benefit">
+        <section className="hz-benefits" aria-label={t('web.home.benefitsAria')}>
+          {benefits.map((b) => (
+            <Link key={b.href} to={b.href} className="hz-benefit">
               <Check size={18} />
               <div>
                 <strong>{b.title}</strong>
@@ -213,24 +219,18 @@ const LandingPage: React.FC = () => {
         <section className="hz-dual-band">
           <div className="hz-dual-inner">
             <article>
-              <h2>Cloud sunucu</h2>
-              <p>
-                Region, image, volume, firewall ve SSH key ile VPS provision.
-                Shared ve dedicated benzeri aileler; net spec, şeffaf fiyat.
-              </p>
+              <h2>{t('web.home.cloudTitle')}</h2>
+              <p>{t('web.home.cloudBody')}</p>
               <Link to="/cloud" className="hz-link-arrow">
-                Sunucu planları
+                {t('web.home.cloudCta')}
                 <ChevronRight size={16} />
               </Link>
             </article>
             <article>
-              <h2>Yönetilen Database</h2>
-              <p>
-                Gerçek Database instance: Table Editor, SQL Studio ve REST.
-                Ödeme sonrası connection string anında.
-              </p>
+              <h2>{t('web.home.dbTitle')}</h2>
+              <p>{t('web.home.dbBody')}</p>
               <Link to="/database" className="hz-link-arrow">
-                Database paketleri
+                {t('web.home.dbCta')}
                 <ChevronRight size={16} />
               </Link>
             </article>
@@ -240,42 +240,37 @@ const LandingPage: React.FC = () => {
         <section id="ops" className="hz-ops">
           <div className="hz-ops-grid">
             <div>
-              <h3>Konumlar</h3>
-              <p>
-                Avrupa bölgelerinde provision. Düşük gecikme, GDPR odaklı
-                operasyon.
-              </p>
+              <h3>{t('web.home.locTitle')}</h3>
+              <p>{t('web.home.locBody')}</p>
             </div>
             <div>
-              <h3>99.9% uptime hedefi</h3>
-              <p>
-                Üretim iş yükleri için öngörülebilir altyapı ve 7/24 destek
-                kanalları.
-              </p>
+              <h3>{t('web.home.uptimeTitle')}</h3>
+              <p>{t('web.home.uptimeBody')}</p>
             </div>
             <div>
-              <h3>Yedekleme</h3>
-              <p>
-                Opsiyonel Veeam / QNAP yedekleme eklentileri — database
-                planlarından bağımsız, kart sepetinden.
-              </p>
+              <h3>{t('web.home.backupTitle')}</h3>
+              <p>{t('web.home.backupBody')}</p>
             </div>
           </div>
         </section>
 
         <section className="hz-cta-band">
-          <h2>Kendi cloud sunucunuzu birkaç adımda açın</h2>
-          <p>
-            Kaydolun, plan seçin, panelden yönetin. IT karmaşık olmak zorunda
-            değil.
-          </p>
+          <h2>{t('web.home.ctaTitle')}</h2>
+          <p>{t('web.home.ctaBody')}</p>
           <div className="hz-cta-band-actions">
-            <Link to={cartPath({ plan: 'starter', interval: 'month' })} className="hz-btn-solid">
-              Database sepete
+            <Link
+              to={cartPath({ plan: 'starter', interval: 'month' })}
+              className="hz-btn-solid"
+            >
+              {t('web.home.ctaDb')}
               <ArrowRight size={18} />
             </Link>
-            <Link to="/cloud" className="hz-btn-ghost" style={{ marginLeft: '0.75rem' }}>
-              VPS — panelden
+            <Link
+              to="/cloud"
+              className="hz-btn-ghost"
+              style={{ marginLeft: '0.75rem' }}
+            >
+              {t('web.home.ctaVps')}
             </Link>
           </div>
         </section>

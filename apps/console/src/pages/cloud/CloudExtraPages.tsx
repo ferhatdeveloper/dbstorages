@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Globe, Loader2, Plus, Trash2 } from 'lucide-react'
+import { useLocale } from '@graphcore/shared'
 import { apiService } from '../../services/api'
 import {
   CloudEmptyState,
@@ -28,27 +29,28 @@ type ExtraKind =
   | 'dns'
   | 'parity'
 
-const TITLES: Record<ExtraKind, string> = {
-  'primary-ips': 'Primary IPs',
-  'floating-ips': 'Floating IPs',
-  'load-balancers': 'Load Balancers',
-  'placement-groups': 'Placement Groups',
-  certificates: 'Certificates',
-  dns: 'Reverse DNS',
-  parity: 'Console Parity',
+const TITLE_KEYS: Record<ExtraKind, string> = {
+  'primary-ips': 'cloud.extra.primaryIps',
+  'floating-ips': 'cloud.extra.floatingIps',
+  'load-balancers': 'cloud.extra.loadBalancers',
+  'placement-groups': 'cloud.extra.placementGroups',
+  certificates: 'cloud.extra.certificates',
+  dns: 'cloud.extra.dns',
+  parity: 'cloud.extra.parity',
 }
 
-const DESCRIPTIONS: Record<ExtraKind, string> = {
-  'primary-ips': 'Kalıcı IPv4/IPv6 — sunucuya assign.',
-  'floating-ips': 'Taşınabilir floating IP’ler.',
-  'load-balancers': 'LB oluşturma ve yönetim.',
-  'placement-groups': 'Spread / anti-affinity grupları.',
-  certificates: 'TLS sertifikaları (PEM).',
-  dns: 'Primary / Floating IP için reverse DNS (PTR).',
-  parity: 'Hetzner Console ↔ Studio Cloud kapsama matrisi.',
+const DESC_KEYS: Record<ExtraKind, string> = {
+  'primary-ips': 'cloud.extra.primaryIpsDesc',
+  'floating-ips': 'cloud.extra.floatingIpsDesc',
+  'load-balancers': 'cloud.extra.loadBalancersDesc',
+  'placement-groups': 'cloud.extra.placementGroupsDesc',
+  certificates: 'cloud.extra.certificatesDesc',
+  dns: 'cloud.extra.dnsDesc',
+  parity: 'cloud.extra.parityDesc',
 }
 
 const CloudExtraPage: React.FC<{ kind: ExtraKind }> = ({ kind }) => {
+  const { t } = useLocale()
   const [rows, setRows] = useState<any[]>([])
   const [providers, setProviders] = useState<any[]>([])
   const [servers, setServers] = useState<any[]>([])
@@ -228,8 +230,8 @@ const CloudExtraPage: React.FC<{ kind: ExtraKind }> = ({ kind }) => {
     return (
       <div className="space-y-4">
         <CloudPageHeader
-          title={TITLES.parity}
-          description={DESCRIPTIONS.parity}
+          title={t(TITLE_KEYS.parity)}
+          description={t(DESC_KEYS.parity)}
           onRefresh={load}
           refreshing={loading}
         />
@@ -273,8 +275,8 @@ const CloudExtraPage: React.FC<{ kind: ExtraKind }> = ({ kind }) => {
   return (
     <div className="space-y-4">
       <CloudPageHeader
-        title={TITLES[kind]}
-        description={DESCRIPTIONS[kind]}
+        title={t(TITLE_KEYS[kind])}
+        description={t(DESC_KEYS[kind])}
         onRefresh={load}
         refreshing={loading}
         actions={
@@ -327,7 +329,7 @@ const CloudExtraPage: React.FC<{ kind: ExtraKind }> = ({ kind }) => {
             <CloudEmptyState
               icon={<Globe className="h-6 w-6" />}
               title="Kayıt yok"
-              description={`${TITLES[kind]} için henüz kaynak yok. Create ile ekleyin.`}
+              description={`${t(TITLE_KEYS[kind])} — ${t('common.noRecords')}`}
               action={
                 <button type="button" onClick={() => setShow(true)} className={cloudBtnPrimary}>
                   <Plus className="h-3.5 w-3.5" /> Create
@@ -396,7 +398,11 @@ const CloudExtraPage: React.FC<{ kind: ExtraKind }> = ({ kind }) => {
       <CloudSlideOver
         open={show}
         onClose={() => setShow(false)}
-        title={kind === 'dns' ? 'Reverse DNS (PTR)' : `${TITLES[kind]} — Create`}
+        title={
+          kind === 'dns'
+            ? t('cloud.extra.dns')
+            : `${t(TITLE_KEYS[kind])} — ${t('common.create')}`
+        }
         subtitle="Async işlem"
         footer={
           <div className="flex justify-between gap-2">

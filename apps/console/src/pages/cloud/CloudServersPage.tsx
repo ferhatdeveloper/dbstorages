@@ -16,7 +16,7 @@ import {
   type VpsServerType,
   VPS_POPULAR_FALLBACK,
 } from '../../lib/vpsCatalog'
-import { useCurrency } from '@graphcore/shared'
+import { useCurrency, useLocale } from '@graphcore/shared'
 import {
   CloudEmptyState,
   CloudError,
@@ -70,24 +70,25 @@ function serverMeta(r: ServerRow) {
   }
 }
 
-const ADVANCED_ACTIONS: [string, string][] = [
-  ['reset', 'Reset (hard)'],
-  ['resize', 'Boyut değiştir'],
-  ['rebuild', 'OS yeniden kur'],
-  ['enable_rescue', 'Rescue aç'],
-  ['disable_rescue', 'Rescue kapat'],
-  ['rename', 'Yeniden adlandır'],
-  ['labels', 'Etiketler'],
-  ['change_protection', 'Silme koruması'],
-  ['attach_iso', 'ISO bağla'],
-  ['detach_iso', 'ISO ayır'],
-  ['request_console', 'Konsol / VNC'],
-  ['enable_backup', 'Yedek aç'],
-  ['disable_backup', 'Yedek kapat'],
-  ['metrics', 'Metrikler (stub)'],
+const ADVANCED_ACTION_KEYS: [string, string][] = [
+  ['reset', 'cloud.act.reset'],
+  ['resize', 'cloud.act.resize'],
+  ['rebuild', 'cloud.act.rebuild'],
+  ['enable_rescue', 'cloud.act.rescueOn'],
+  ['disable_rescue', 'cloud.act.rescueOff'],
+  ['rename', 'cloud.act.rename'],
+  ['labels', 'cloud.act.labels'],
+  ['change_protection', 'cloud.act.protection'],
+  ['attach_iso', 'cloud.act.isoAttach'],
+  ['detach_iso', 'cloud.act.isoDetach'],
+  ['request_console', 'cloud.act.console'],
+  ['enable_backup', 'cloud.act.backupOn'],
+  ['disable_backup', 'cloud.act.backupOff'],
+  ['metrics', 'cloud.act.metrics'],
 ]
 
 const CloudServersPage: React.FC = () => {
+  const { t } = useLocale()
   const { formatAmount, fxHint } = useCurrency()
   const [rows, setRows] = useState<ServerRow[]>([])
   const [providers, setProviders] = useState<Provider[]>([])
@@ -342,13 +343,13 @@ const CloudServersPage: React.FC = () => {
   return (
     <div className="space-y-4">
       <CloudPageHeader
-        title="Sunucular"
-        description={`Çok adımlı provision · Linux / Windows · perakende ×1,20.${fxHint ? ` ${fxHint}` : ''}`}
+        title={t('cloud.servers.title')}
+        description={`${t('cloud.servers.desc')}${fxHint ? ` ${fxHint}` : ''}`}
         onRefresh={load}
         refreshing={loading}
         actions={
           <button type="button" onClick={() => setShowForm(true)} className={cloudBtnPrimary}>
-            <Plus className="h-3.5 w-3.5" /> Sunucu oluştur
+            <Plus className="h-3.5 w-3.5" /> {t('cloud.servers.create')}
           </button>
         }
       />
@@ -358,7 +359,7 @@ const CloudServersPage: React.FC = () => {
         <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
           {notice}{' '}
           <Link to="/cloud/activity" className="font-semibold underline">
-            Activity
+            {t('cloud.servers.activity')}
           </Link>
         </p>
       )}
@@ -371,11 +372,11 @@ const CloudServersPage: React.FC = () => {
             {!rows.length ? (
               <CloudEmptyState
                 icon={<Server className="h-6 w-6" />}
-                title="Henüz sunucu yok"
-                description="Sihirbaz ile OS, konum, tip ve erişimi adım adım seçin. Windows Server image’ları katalogda."
+                title={t('cloud.servers.empty')}
+                description={t('cloud.servers.emptyHint')}
                 action={
                   <button type="button" onClick={() => setShowForm(true)} className={cloudBtnPrimary}>
-                    <Plus className="h-3.5 w-3.5" /> Sunucu oluştur
+                    <Plus className="h-3.5 w-3.5" /> {t('cloud.servers.create')}
                   </button>
                 }
               />
@@ -384,12 +385,12 @@ const CloudServersPage: React.FC = () => {
                 <table className="w-full text-left text-sm">
                   <thead className={cloudThead}>
                     <tr>
-                      <th className={cloudTh}>Ad</th>
-                      <th className={cloudTh}>Durum</th>
-                      <th className={cloudTh}>Tip / Image</th>
-                      <th className={cloudTh}>Fiyat</th>
-                      <th className={cloudTh}>IP</th>
-                      <th className={cloudTh}>İşlem</th>
+                      <th className={cloudTh}>{t('cloud.servers.colName')}</th>
+                      <th className={cloudTh}>{t('cloud.servers.colStatus')}</th>
+                      <th className={cloudTh}>{t('cloud.servers.colType')}</th>
+                      <th className={cloudTh}>{t('cloud.servers.colPrice')}</th>
+                      <th className={cloudTh}>{t('cloud.servers.colIp')}</th>
+                      <th className={cloudTh}>{t('cloud.servers.colActions')}</th>
                     </tr>
                   </thead>
                   <tbody className="bg-white dark:bg-slate-900">
@@ -539,31 +540,31 @@ const CloudServersPage: React.FC = () => {
           <aside className="space-y-3">
             <div className={`${cloudPanelClass} p-4`}>
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Özet
+                {t('cloud.servers.summary')}
               </p>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <div>
                   <p className="text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-50">
                     {rows.length}
                   </p>
-                  <p className="text-[11px] text-slate-500">Toplam</p>
+                  <p className="text-[11px] text-slate-500">{t('cloud.servers.total')}</p>
                 </div>
                 <div>
                   <p className="text-2xl font-semibold tabular-nums text-emerald-700 dark:text-red-500">
                     {runningCount}
                   </p>
-                  <p className="text-[11px] text-slate-500">Çalışan</p>
+                  <p className="text-[11px] text-slate-500">{t('cloud.servers.running')}</p>
                 </div>
               </div>
               <div className="mt-3 border-t border-slate-100 pt-3 text-[11px] text-slate-500 dark:border-slate-800">
                 <p>
-                  Sağlayıcı:{' '}
+                  {t('cloud.servers.providerCount')}:{' '}
                   <span className="font-medium text-slate-700 dark:text-slate-200">
                     {providers.length}
                   </span>
                 </p>
                 <p className="mt-1">
-                  Windows image:{' '}
+                  {t('cloud.servers.windowsImages')}:{' '}
                   <span className="font-medium text-slate-700 dark:text-slate-200">
                     {windowsImageCount}
                   </span>
@@ -575,7 +576,7 @@ const CloudServersPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Cpu className="h-3.5 w-3.5 text-blue-700 dark:text-red-500" />
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                  Katalog (perakende)
+                  {t('cloud.servers.catalog')}
                 </p>
               </div>
               <ul className="mt-3 space-y-2">
@@ -593,7 +594,7 @@ const CloudServersPage: React.FC = () => {
                   </li>
                 ))}
                 {!catalogPreview.length && (
-                  <li className="text-xs text-slate-400">Katalog yükleniyor…</li>
+                  <li className="text-xs text-slate-400">{t('common.loading')}</li>
                 )}
               </ul>
               <button
@@ -601,7 +602,7 @@ const CloudServersPage: React.FC = () => {
                 onClick={() => setShowForm(true)}
                 className={`${cloudBtnGhost} mt-3 w-full`}
               >
-                Sihirbazı aç
+                {t('cloud.servers.openWizard')}
               </button>
             </div>
           </aside>
@@ -614,7 +615,7 @@ const CloudServersPage: React.FC = () => {
           className="fixed z-50 max-h-72 w-52 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-xl dark:border-slate-700 dark:bg-slate-900"
           style={{ top: menuPos.top, left: menuPos.left }}
         >
-          {ADVANCED_ACTIONS.map(([a, label]) => (
+          {ADVANCED_ACTION_KEYS.map(([a, labelKey]) => (
             <button
               key={a}
               type="button"
@@ -625,7 +626,7 @@ const CloudServersPage: React.FC = () => {
                 void advancedAct(menuFor, a)
               }}
             >
-              {label}
+              {t(labelKey)}
             </button>
           ))}
         </div>

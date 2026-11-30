@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useLocale } from '@graphcore/shared';
 import { useDatabaseConnections } from '../context/DatabaseConnectionsContext';
 import { apiService } from '../services/api';
 import {
@@ -428,6 +429,7 @@ const AuditLogItem: React.FC<{
 };
 
 const AuthPage: React.FC = () => {
+  const { t } = useLocale();
   // State management
   const [users, setUsers] = useState<any[]>([]);
   const [roles, setRoles] = useState<any[]>([]);
@@ -676,7 +678,7 @@ const AuthPage: React.FC = () => {
         {/* Header */}
         <div className="bg-white border-b border-gray-200 p-4">
           <div className="flex items-center justify-between">
-            <h1 className="text-xl font-semibold text-gray-900">Kullanıcı Yönetimi</h1>
+            <h1 className="text-xl font-semibold text-gray-900">{t('studio.auth.title')}</h1>
             
             <div className="flex items-center space-x-2">
               <button

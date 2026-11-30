@@ -10,7 +10,7 @@ import {
   Plug,
   Table2,
 } from 'lucide-react'
-import { apiService, useCurrency } from '@graphcore/shared'
+import { apiService, useCurrency, useLocale } from '@graphcore/shared'
 import MarketingShell from '../components/MarketingShell'
 import { cartPath } from '../lib/cartPlans'
 import {
@@ -26,6 +26,7 @@ function ramLabel(plan: DbPlan) {
 }
 
 const DatabasePage: React.FC = () => {
+  const { t } = useLocale()
   const { formatCents, fxHint } = useCurrency()
   const [plans, setPlans] = useState<DbPlan[]>(FALLBACK_DB_PLANS)
   const [billingInterval, setBillingInterval] = useState<'month' | 'year'>(
@@ -50,23 +51,19 @@ const DatabasePage: React.FC = () => {
       <section className="hz-hero hz-db-hero">
         <div className="hz-hero-inner">
           <div className="hz-hero-copy">
-            <span className="hz-pill">Yönetilen Database</span>
-            <h1>Gerçek Database, panelden anında</h1>
-            <p>
-              Table Editor, SQL Studio ve REST. Starter · Pro · Scale · Max ·
-              Max+ — USD fiyatlarla büyütün. Ödeme sonrası connection string
-              hazır.
-            </p>
+            <span className="hz-pill">{t('web.db.pill')}</span>
+            <h1>{t('web.db.heroTitle')}</h1>
+            <p>{t('web.db.heroBody')}</p>
             <div className="hz-vps-hero-actions">
               <a href="#db-plans" className="hz-btn-ghost">
-                Paketleri gör
+                {t('web.db.seePlans')}
                 <ArrowRight size={18} />
               </a>
               <Link
                 to={cartPath({ plan: 'starter', interval: 'month' })}
                 className="hz-btn-solid hz-btn-on-hero"
               >
-                Starter ile başla
+                {t('web.db.startStarter')}
               </Link>
             </div>
           </div>
@@ -95,52 +92,50 @@ const DatabasePage: React.FC = () => {
       </section>
 
       <main>
-        <section className="hz-vps-trust" aria-label="Öne çıkanlar">
+        <section className="hz-vps-trust" aria-label={t('web.home.benefitsAria')}>
           <div>
             <Check size={16} />
-            <span>Connection string anında</span>
+            <span>{t('web.db.trust1')}</span>
           </div>
           <div>
             <Check size={16} />
-            <span>Table Editor + SQL Studio</span>
+            <span>{t('web.db.trust2')}</span>
           </div>
           <div>
             <Check size={16} />
-            <span>€ / $ / ₺ anlık kur</span>
+            <span>{t('web.db.trust3')}</span>
           </div>
           <div>
             <Check size={16} />
-            <span>Yedekleme eklentisi</span>
+            <span>{t('web.db.trust4')}</span>
           </div>
         </section>
 
         <section id="db-plans" className="hz-section hz-db-section">
-          <h2 className="hz-section-title">Database paketleri</h2>
+          <h2 className="hz-section-title">{t('web.db.plansTitle')}</h2>
           <p className="hz-section-lead">
-            Kaynaklar net: vCPU, RAM, disk, bağlantı ve object storage. Faturalama
-            aylık veya yıllık.
+            {t('web.db.plansLead')}
           </p>
           {fxHint ? <p className="pricing-fx-hint hz-db-fx">{fxHint}</p> : null}
 
           <div
             className="hz-db-interval"
             role="group"
-            aria-label="Faturalama aralığı"
+            aria-label={t('web.db.month')}
           >
             <button
               type="button"
               className={billingInterval === 'month' ? 'is-active' : undefined}
               onClick={() => setBillingInterval('month')}
             >
-              Aylık
+              {t('web.db.month')}
             </button>
             <button
               type="button"
               className={billingInterval === 'year' ? 'is-active' : undefined}
               onClick={() => setBillingInterval('year')}
             >
-              Yıllık
-              <em>12 ay</em>
+              {t('web.db.year')}
             </button>
           </div>
 
@@ -154,7 +149,7 @@ const DatabasePage: React.FC = () => {
                   className={`hz-db-card${plan.highlight ? ' is-featured' : ''}`}
                 >
                   {plan.highlight ? (
-                    <span className="hz-vps-badge">Popüler</span>
+                    <span className="hz-vps-badge">{t('web.db.popular')}</span>
                   ) : null}
                   {isTrial ? (
                     <span className="hz-db-trial-tag">Trial</span>
@@ -211,7 +206,7 @@ const DatabasePage: React.FC = () => {
                     to={cartPath({ plan: plan.id, interval: isTrial ? 'month' : billingInterval })}
                     className="hz-btn-solid hz-vps-card-cta"
                   >
-                    {isTrial ? 'Sepete ekle — dene' : 'Sepete ekle'}
+                    {t('web.db.addCart')}
                     <ArrowRight size={16} />
                   </Link>
                 </article>

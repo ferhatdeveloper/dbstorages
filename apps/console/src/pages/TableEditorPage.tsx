@@ -31,6 +31,7 @@ import {
   Share2,
   Loader2,
 } from 'lucide-react';
+import { useLocale } from '@graphcore/shared';
 import { apiService, TableInfo, ColumnInfo, TableData } from '../services/api';
 import { useDatabaseConnections } from '../context/DatabaseConnectionsContext';
 import InstancePicker from '../components/InstancePicker';
@@ -84,6 +85,7 @@ function parseEditedCellValue(raw: string, original: unknown): unknown {
 }
 
 const TableEditorPage: React.FC = () => {
+  const { t } = useLocale();
   const { selectedConnection } = useDatabaseConnections();
   const instanceKey = selectedConnection?.id || '';
 
@@ -554,12 +556,14 @@ const TableEditorPage: React.FC = () => {
             <InstancePicker />
           </div>
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-gray-900">Tablolar</h2>
+            <h2 className="text-lg font-semibold text-gray-900">
+              {t('dashboard.tables')}
+            </h2>
             <button
               type="button"
               onClick={() => loadTables()}
               className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
-              title="Yenile"
+              title={t('common.refresh')}
             >
               <RefreshCw size={16} className={loadingTables ? 'animate-spin' : ''} />
             </button>

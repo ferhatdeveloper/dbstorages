@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Download, Loader2, Plus, QrCode, Trash2, Shield } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useCurrency, useLocale } from '@graphcore/shared'
 import { apiService } from '../../services/api'
-import { useCurrency } from '@graphcore/shared'
 import {
   CloudEmptyState,
   CloudError,
@@ -22,6 +22,7 @@ import {
 } from './cloudUi'
 
 const CloudVpnPage: React.FC = () => {
+  const { t } = useLocale()
   const { formatCents, fxHint } = useCurrency()
   const [status, setStatus] = useState<any>(null)
   const [peers, setPeers] = useState<any[]>([])
@@ -168,7 +169,7 @@ const CloudVpnPage: React.FC = () => {
   return (
     <div className="space-y-4">
       <CloudPageHeader
-        title="VPN / WireGuard"
+        title={t('cloud.nav.vpn')}
         description={`Kullanıcı başına faturalandırma — her aktif peer bir kullanıcı.${fxHint ? ` ${fxHint}` : ''}`}
         onRefresh={load}
         actions={

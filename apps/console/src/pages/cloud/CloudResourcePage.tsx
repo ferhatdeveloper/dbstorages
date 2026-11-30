@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react'
+import { useLocale } from '@graphcore/shared'
 import { apiService } from '../../services/api'
 import {
   CloudEmptyState,
@@ -35,22 +36,22 @@ type Kind =
   | 'networks'
   | 'operations'
 
-const TITLES: Record<Kind, string> = {
-  volumes: 'Volumes',
-  snapshots: 'Snapshots',
-  firewalls: 'Firewalls',
-  'ssh-keys': 'SSH Keys',
-  networks: 'Networks',
-  operations: 'Activity / Jobs',
+const TITLE_KEYS: Record<Kind, string> = {
+  volumes: 'cloud.res.volumes',
+  snapshots: 'cloud.res.snapshots',
+  firewalls: 'cloud.res.firewalls',
+  'ssh-keys': 'cloud.res.sshKeys',
+  networks: 'cloud.res.networks',
+  operations: 'cloud.res.activity',
 }
 
-const DESCRIPTIONS: Record<Kind, string> = {
-  volumes: 'Blok depolama — attach / detach / resize.',
-  snapshots: 'Sunucu snapshot’ları ve restore.',
-  firewalls: 'Gelen/giden kurallar ve sunucuya uygula.',
-  'ssh-keys': 'Provision sırasında kullanılacak public key’ler.',
-  networks: 'Private network ve subnet yönetimi.',
-  operations: 'Cloud operasyon geçmişi ve provisioning job’ları.',
+const DESC_KEYS: Record<Kind, string> = {
+  volumes: 'cloud.res.volumesDesc',
+  snapshots: 'cloud.res.snapshotsDesc',
+  firewalls: 'cloud.res.firewallsDesc',
+  'ssh-keys': 'cloud.res.sshKeysDesc',
+  networks: 'cloud.res.networksDesc',
+  operations: 'cloud.res.activityDesc',
 }
 
 type Props = {
@@ -64,6 +65,7 @@ const CloudResourcePage: React.FC<Props> = ({
   createMode = null,
   opsFilter = 'all',
 }) => {
+  const { t } = useLocale()
   const [rows, setRows] = useState<any[]>([])
   const [providers, setProviders] = useState<any[]>([])
   const [servers, setServers] = useState<any[]>([])
@@ -278,22 +280,22 @@ const CloudResourcePage: React.FC<Props> = ({
   }
 
   const pageTitle =
-    opsFilter === 'active' ? 'Provisioning Jobs' : TITLES[kind]
+    opsFilter === 'active' ? t('cloud.res.jobs') : t(TITLE_KEYS[kind])
   const pageDesc =
     kind === 'operations'
       ? opsFilter === 'active'
-        ? 'pending / running işlemler'
-        : 'Tüm cloud operasyonları (pending → completed / failed)'
-      : DESCRIPTIONS[kind]
+        ? t('cloud.res.jobsDesc')
+        : t('cloud.res.activityDesc')
+      : t(DESC_KEYS[kind])
 
   const emptyHint =
     kind === 'networks'
-      ? 'Ağ yok. Provider destekliyorsa Yeni ile private network oluşturun.'
+      ? t('cloud.res.networksDesc')
       : kind === 'operations'
         ? opsFilter === 'active'
-          ? 'Aktif provisioning job yok.'
-          : 'Henüz işlem kaydı yok.'
-        : 'Kayıt yok — Yeni ile oluşturun.'
+          ? t('cloud.res.jobsDesc')
+          : t('common.noRecords')
+        : t('common.noRecords')
 
   return (
     <div className="space-y-4">
@@ -305,7 +307,7 @@ const CloudResourcePage: React.FC<Props> = ({
         actions={
           createMode ? (
             <button type="button" onClick={() => setShow(true)} className={cloudBtnPrimary}>
-              <Plus className="h-3.5 w-3.5" /> Yeni
+              <Plus className="h-3.5 w-3.5" /> {t('common.new')}
             </button>
           ) : undefined
         }
@@ -826,7 +828,7 @@ const CloudResourcePage: React.FC<Props> = ({
         <CloudSlideOver
           open={show}
           onClose={() => setShow(false)}
-          title={`${TITLES[kind]} — Yeni`}
+          title={`${t(TITLE_KEYS[kind])} — ${t('common.new')}`}
           subtitle="Async oluşturma"
           footer={
             <div className="flex justify-between gap-2">

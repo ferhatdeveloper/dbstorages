@@ -1,10 +1,11 @@
 import React, { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, Lock, Mail, User, Check } from 'lucide-react'
-import { useAuth, redirectToConsole } from '@graphcore/shared'
+import { useAuth, redirectToConsole, useLocale } from '@graphcore/shared'
 import MarketingShell from '../components/MarketingShell'
 
 const RegisterPage = () => {
+  const { t } = useLocale()
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -34,7 +35,7 @@ const RegisterPage = () => {
     })
     setLoading(false)
     if (!result.ok) {
-      setError(result.error || 'Kayıt başarısız')
+      setError(result.error || t('web.auth.registerFail'))
       return
     }
     const from = (location.state as any)?.from as string | undefined
@@ -79,8 +80,8 @@ const RegisterPage = () => {
       <div className="hz-auth-stage">
         <div className="hz-auth-card">
           <div className="hz-auth-head">
-            <h1>Hesap oluştur</h1>
-            <p>Cloud sunucu ve yönetilen Database için kaydolun.</p>
+            <h1>{t('web.auth.registerTitle')}</h1>
+            <p>{t('web.auth.registerBody')}</p>
           </div>
 
           {error && <div className="pricing-error mb-4">{error}</div>}
@@ -88,7 +89,7 @@ const RegisterPage = () => {
           <form onSubmit={handleSubmit} className="hz-auth-form">
             <div className="hz-auth-row">
               <div>
-                <label htmlFor="firstName">Ad</label>
+                <label htmlFor="firstName">{t('web.auth.firstName')}</label>
                 <div className="hz-input-wrap">
                   <User className="hz-input-icon" />
                   <input
@@ -102,7 +103,7 @@ const RegisterPage = () => {
                 </div>
               </div>
               <div>
-                <label htmlFor="lastName">Soyad</label>
+                <label htmlFor="lastName">{t('web.auth.lastName')}</label>
                 <input
                   id="lastName"
                   name="lastName"
@@ -114,7 +115,7 @@ const RegisterPage = () => {
               </div>
             </div>
             <div>
-              <label htmlFor="email">E-posta</label>
+              <label htmlFor="email">{t('web.auth.email')}</label>
               <div className="hz-input-wrap">
                 <Mail className="hz-input-icon" />
                 <input
@@ -129,7 +130,7 @@ const RegisterPage = () => {
               </div>
             </div>
             <div>
-              <label htmlFor="password">Şifre</label>
+              <label htmlFor="password">{t('web.auth.password')}</label>
               <div className="hz-input-wrap">
                 <Lock className="hz-input-icon" />
                 <input
@@ -153,16 +154,18 @@ const RegisterPage = () => {
                 <p className={`hz-hint ${isPasswordValid ? 'is-ok' : 'is-bad'}`}>
                   {isPasswordValid ? (
                     <span className="inline-flex items-center gap-1">
-                      <Check size={12} /> En az 8 karakter
+                      <Check size={12} /> 8+
                     </span>
                   ) : (
-                    'En az 8 karakter'
+                    '8+'
                   )}
                 </p>
               )}
             </div>
             <div>
-              <label htmlFor="confirmPassword">Şifre tekrarı</label>
+              <label htmlFor="confirmPassword">
+                {t('web.auth.confirmPassword')}
+              </label>
               <div className="hz-input-wrap">
                 <Lock className="hz-input-icon" />
                 <input
@@ -179,7 +182,11 @@ const RegisterPage = () => {
                   className="hz-input-toggle"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                 >
-                  {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showConfirmPassword ? (
+                    <EyeOff size={16} />
+                  ) : (
+                    <Eye size={16} />
+                  )}
                 </button>
               </div>
             </div>
@@ -190,19 +197,20 @@ const RegisterPage = () => {
                 checked={formData.agreeToTerms}
                 onChange={handleInputChange}
               />
-              Kullanım şartlarını kabul ediyorum
+              {t('web.auth.agree')}
             </label>
             <button
               type="submit"
               disabled={!isFormValid || loading}
               className="hz-btn-solid hz-btn-block disabled:opacity-50"
             >
-              {loading ? 'Kaydediliyor…' : 'Hesap oluştur'}
+              {loading ? '…' : t('web.auth.submitRegister')}
             </button>
           </form>
 
           <p className="hz-auth-foot">
-            Zaten hesabınız var mı? <Link to="/login">Giriş yapın</Link>
+            {t('web.auth.hasAccount')}{' '}
+            <Link to="/login">{t('web.auth.loginLink')}</Link>
           </p>
         </div>
       </div>

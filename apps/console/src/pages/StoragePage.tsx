@@ -44,6 +44,7 @@ import {
   ChevronUp,
   ChevronDown,
 } from 'lucide-react';
+import { useLocale } from '@graphcore/shared';
 import { apiService } from '../services/api';
 
 // File type icons mapping
@@ -418,6 +419,7 @@ const FilePreview: React.FC<{
 };
 
 const StoragePage: React.FC = () => {
+  const { t } = useLocale();
   // State management
   const [files, setFiles] = useState<any[]>([]);
   const [currentPath, setCurrentPath] = useState('/');
@@ -738,7 +740,7 @@ const StoragePage: React.FC = () => {
         <div className="bg-white border-b border-gray-200 p-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <h1 className="text-xl font-semibold text-gray-900">Storage</h1>
+              <h1 className="text-xl font-semibold text-gray-900">{t('studio.storage.title')}</h1>
               <select
                 value={instanceId}
                 onChange={(e) => {

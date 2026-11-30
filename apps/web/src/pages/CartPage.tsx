@@ -1,7 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronRight, ShoppingBag, Trash2 } from 'lucide-react'
-import { apiService, useAuth, useCurrency, CONSOLE_URL } from '@graphcore/shared'
+import {
+  apiService,
+  useAuth,
+  useCurrency,
+  useLocale,
+  CONSOLE_URL,
+} from '@graphcore/shared'
 import MarketingShell from '../components/MarketingShell'
 import { useCart, type CartItem } from '../context/CartContext'
 
@@ -36,17 +42,8 @@ function lineCents(item: CartItem, billingInterval: 'month' | 'year') {
 
 const CONSOLE_CLOUD_SERVERS = `${CONSOLE_URL}/cloud/servers`
 
-function lineMeta(item: CartItem, billingInterval: 'month' | 'year') {
-  if (item.type === 'domain')
-    return `${item.years || 1} yıl · kayıt beklemede (manuel)`
-  if (item.type === 'vps') return 'İlk ay ücreti · VPS Console’dan açılır'
-  if (item.type === 'plan') {
-    return billingInterval === 'year' ? 'Yıllık abonelik' : 'Aylık abonelik'
-  }
-  return billingInterval === 'year' ? 'Yıllık' : 'Aylık'
-}
-
 const CartPage: React.FC = () => {
+  const { t } = useLocale()
   const {
     items,
     removeItem,
@@ -65,6 +62,18 @@ const CartPage: React.FC = () => {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const canceled = params.get('canceled')
+
+  const lineMeta = (item: CartItem) => {
+    if (item.type === 'domain')
+      return t('web.cart.domainYear', { n: item.years || 1 })
+    if (item.type === 'vps') return t('web.cart.vpsNote')
+    if (item.type === 'plan') {
+      return billingInterval === 'year'
+        ? t('web.cart.yearSub')
+        : t('web.cart.monthSub')
+    }
+    return billingInterval === 'year' ? t('web.db.year') : t('web.db.month')
+  }
 
   const [payProviders, setPayProviders] = useState<PayProvider[]>([
     { id: 'polar', configured: false },
@@ -139,7 +148,7 @@ const CartPage: React.FC = () => {
   const checkout = async () => {
     setError('')
     if (!items.length) {
-      setError('Sepet boş')
+      setError(t('web.cart.empty'))
       return
     }
     if (payProvider === 'polar' && grouped.blocked.length > 0) {
@@ -246,7 +255,7 @@ const CartPage: React.FC = () => {
                   <div>
                     <strong>{item.name || item.id}</strong>
                     <span className="hz-cart-line-meta">
-                      {lineMeta(item, billingInterval)}
+                      {lineMeta(item)}
                     </span>
                   </div>
                 </div>
@@ -278,12 +287,12 @@ const CartPage: React.FC = () => {
     <MarketingShell>
       <div className="hz-page-band hz-page-band-sm">
         <div className="hz-page-band-inner">
-          <span className="hz-pill">Sepet</span>
-          <h1>Siparişi tamamla</h1>
+          <span className="hz-pill">{t('web.cart.title')}</span>
+          <h1>{t('web.cart.checkout')}</h1>
           <p>
             {items.length
-              ? `${items.length} kalem · ödeme burada tamamlanır`
-              : 'Paket veya domain ekleyerek başlayın'}
+              ? `${items.length}`
+              : t('web.cart.empty')}
           </p>
         </div>
         <div className="hz-hero-cut" aria-hidden />
@@ -291,7 +300,7 @@ const CartPage: React.FC = () => {
 
       <main className="hz-cart-page">
         {canceled && (
-          <div className="hz-cart-alert">Ödeme iptal edildi — sepetiniz duruyor.</div>
+          <div className="hz-cart-alert">{t('web.cart.canceled')}</div>
         )}
         {error && <div className="hz-cart-alert is-err">{error}</div>}
 
@@ -300,24 +309,21 @@ const CartPage: React.FC = () => {
             <div className="hz-cart-empty-icon" aria-hidden>
               <ShoppingBag size={28} />
             </div>
-            <h2>Sepetiniz boş</h2>
-            <p>
-              Database, backup veya alan adı ekleyin. VPS / VPN Console üzerinden
-              açılır (kart sepeti dışı).
-            </p>
+            <h2>{t('web.cart.empty')}</h2>
+            <p>{t('web.home.ctaBody')}</p>
             <div className="hz-cart-empty-actions">
               <Link to="/database" className="hz-btn-solid">
-                Paketlere git
+                {t('web.db.seePlans')}
                 <ChevronRight size={16} />
               </Link>
               <Link to="/domains" className="hz-cart-ghost">
-                Domain ara
+                {t('web.home.findDomain')}
               </Link>
             </div>
           </div>
         ) : (
           <div className="hz-cart-layout">
-            <section className="hz-cart-items" aria-label="Sepet kalemleri">
+            <section className="hz-cart-items" aria-label={t('web.cart.title')}>
               {renderGroup('Database planı', grouped.plans)}
               {renderGroup('Veeam Backup · QNAP', grouped.backups, {
                 className: 'is-backup',

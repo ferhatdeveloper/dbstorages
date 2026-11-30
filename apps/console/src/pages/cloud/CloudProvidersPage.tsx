@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Loader2, Plus, CloudCog } from 'lucide-react'
+import { useLocale } from '@graphcore/shared'
 import { apiService } from '../../services/api'
 import {
   CloudEmptyState,
@@ -36,6 +37,7 @@ type Provider = {
 }
 
 const CloudProvidersPage: React.FC = () => {
+  const { t } = useLocale()
   const [rows, setRows] = useState<Provider[]>([])
   const [slugs, setSlugs] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
@@ -113,13 +115,13 @@ const CloudProvidersPage: React.FC = () => {
   return (
     <div className="space-y-4">
       <CloudPageHeader
-        title="Providers"
-        description="Cloud API sağlayıcıları. Endpoint ve API key şifreli saklanır."
+        title={t('cloud.providers.title')}
+        description={t('cloud.providers.desc')}
         onRefresh={load}
         refreshing={loading}
         actions={
           <button type="button" onClick={() => setShowForm(true)} className={cloudBtnPrimary}>
-            <Plus className="h-3.5 w-3.5" /> Provider ekle
+            <Plus className="h-3.5 w-3.5" /> {t('cloud.providers.add')}
           </button>
         }
       />
@@ -145,8 +147,8 @@ const CloudProvidersPage: React.FC = () => {
           {!rows.length ? (
             <CloudEmptyState
               icon={<CloudCog className="h-6 w-6" />}
-              title="Henüz provider yok"
-              description="Managed, Hetzner veya Hostinger provider ekleyerek sunucu provision’a başlayın."
+              title={t('cloud.providers.empty')}
+              description={t('cloud.providers.emptyHint')}
               action={
                 <button type="button" onClick={() => setShowForm(true)} className={cloudBtnPrimary}>
                   <Plus className="h-3.5 w-3.5" /> Provider ekle

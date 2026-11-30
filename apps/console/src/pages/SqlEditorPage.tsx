@@ -14,6 +14,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
+import { useLocale } from '@graphcore/shared'
 import InstancePicker from '../components/InstancePicker'
 import { useDatabaseConnections } from '../context/DatabaseConnectionsContext'
 import { apiService, setActiveInstanceId } from '../services/api'
@@ -69,6 +70,7 @@ function toCsv(columns: string[], rows: Record<string, unknown>[]): string {
 }
 
 const SqlEditorPage: React.FC = () => {
+  const { t, locale } = useLocale()
   const { selectedConnection } = useDatabaseConnections()
   const instanceKey = selectedConnection?.id || ''
 
@@ -142,12 +144,12 @@ const SqlEditorPage: React.FC = () => {
 
   const executeQuery = async () => {
     if (!instanceKey) {
-      notify('error', 'Önce bir veritabanı seçin')
+      notify('error', t('common.selectDb'))
       return
     }
     const query = getExecutableSql()
     if (!query) {
-      notify('error', 'Lütfen bir SQL sorgusu girin')
+      notify('error', t('sql.needQuery'))
       return
     }
 
@@ -156,6 +158,7 @@ const SqlEditorPage: React.FC = () => {
     setCurrentError(null)
     setActiveInstanceId(instanceKey)
     const start = Date.now()
+    const tsLocale = locale === 'de' ? 'de-DE' : locale === 'en' ? 'en-US' : 'tr-TR'
 
     try {
       const result = await apiService.executeSQL(query, instanceKey)
@@ -175,7 +178,7 @@ const SqlEditorPage: React.FC = () => {
           {
             id: String(Date.now()),
             query,
-            timestamp: new Date().toLocaleString('tr-TR'),
+            timestamp: new Date().toLocaleString(tsLocale),
             duration: data.duration ?? duration,
             success: true,
           },
@@ -185,20 +188,20 @@ const SqlEditorPage: React.FC = () => {
         notify(
           'success',
           n > 0
-            ? `${n} satır · ${data.duration ?? duration}ms`
+            ? t('sql.rowsMs', { n, ms: data.duration ?? duration })
             : `${data.command || 'OK'} · rowCount ${data.rowCount ?? 0}`
         )
       } else {
         const errMsg =
           typeof result.error === 'string'
             ? result.error
-            : (result.error as { message?: string })?.message || 'Sorgu çalıştırılamadı'
+            : (result.error as { message?: string })?.message || t('sql.runFailed')
         setCurrentError(errMsg)
         persistHistory([
           {
             id: String(Date.now()),
             query,
-            timestamp: new Date().toLocaleString('tr-TR'),
+            timestamp: new Date().toLocaleString(tsLocale),
             duration,
             success: false,
             error: errMsg,
@@ -209,13 +212,14 @@ const SqlEditorPage: React.FC = () => {
       }
     } catch (error) {
       const duration = Date.now() - start
-      const errorMessage = error instanceof Error ? error.message : 'Bilinmeyen hata'
+      const errorMessage =
+        error instanceof Error ? error.message : t('sql.unknownError')
       setCurrentError(errorMessage)
       persistHistory([
         {
           id: String(Date.now()),
           query,
-          timestamp: new Date().toLocaleString('tr-TR'),
+          timestamp: new Date().toLocaleString(tsLocale),
           duration,
           success: false,
           error: errorMessage,
@@ -231,7 +235,7 @@ const SqlEditorPage: React.FC = () => {
   const generateFromAi = async () => {
     const prompt = aiPrompt.trim() || sqlQuery.trim()
     if (!prompt) {
-      notify('error', 'AI için bir istek veya SQL yazın')
+      notify('error', t('sql.aiNeedPrompt'))
       return
     }
     setAiBusy(true)
@@ -239,13 +243,13 @@ const SqlEditorPage: React.FC = () => {
       const res = await apiService.generateSQL(prompt)
       const sql = (res as any).sql || (res as any).data?.sql
       if (!sql) {
-        notify('error', 'AI SQL üretemedi')
+        notify('error', t('sql.aiFailed'))
         return
       }
       setSqlQuery(String(sql))
-      notify('success', 'AI SQL yazıldı — Çalıştır ile deneyin')
+      notify('success', t('sql.aiApplied'))
     } catch (e: any) {
-      notify('error', e?.message || 'AI isteği başarısız')
+      notify('error', e?.message || t('sql.aiRequestFailed'))
     } finally {
       setAiBusy(false)
     }
@@ -253,11 +257,11 @@ const SqlEditorPage: React.FC = () => {
 
   const saveQuery = () => {
     if (!saveName.trim()) {
-      notify('error', 'Sorgu için isim girin')
+      notify('error', t('sql.needSaveName'))
       return
     }
     if (!sqlQuery.trim()) {
-      notify('error', 'Kaydedilecek sorgu boş')
+      notify('error', t('sql.emptySave'))
       return
     }
     persistSaved([
@@ -274,12 +278,12 @@ const SqlEditorPage: React.FC = () => {
     setSaveName('')
     setSaveDescription('')
     setShowSide('saved')
-    notify('success', 'Sorgu kaydedildi')
+    notify('success', t('sql.savedOk'))
   }
 
   const downloadCsv = () => {
     if (!currentResult?.rows?.length || !currentResult.columns?.length) {
-      notify('error', 'İndirilecek satır yok')
+      notify('error', t('sql.noCsv'))
       return
     }
     const csv = toCsv(currentResult.columns, currentResult.rows)
@@ -314,15 +318,17 @@ const SqlEditorPage: React.FC = () => {
     if (!currentResult) return ''
     const rows = currentResult.rows?.length ?? 0
     const parts = [
-      rows ? `${rows} satır` : `rowCount ${currentResult.rowCount ?? 0}`,
+      rows
+        ? t('sql.rowLabel', { n: rows })
+        : `rowCount ${currentResult.rowCount ?? 0}`,
       currentResult.command || null,
       currentResult.duration != null ? `${currentResult.duration}ms` : null,
       currentResult.statementsRun && currentResult.statementsRun > 1
-        ? `${currentResult.statementsRun} ifade`
+        ? t('sql.statements', { n: currentResult.statementsRun })
         : null,
     ].filter(Boolean)
     return parts.join(' · ')
-  }, [currentResult])
+  }, [currentResult, t])
 
   return (
     <div className="flex min-h-[calc(100dvh-5.5rem)] flex-col gap-3 p-4">
@@ -359,15 +365,17 @@ const SqlEditorPage: React.FC = () => {
           ) : (
             <Play className="h-4 w-4" />
           )}
-          Çalıştır
-          <span className="hidden text-xs opacity-80 sm:inline">(⌘/Ctrl+Enter)</span>
+          {t('sql.run')}
+          <span className="hidden text-xs opacity-80 sm:inline">
+            {t('sql.runHint')}
+          </span>
         </button>
         <button
           type="button"
           onClick={() => setShowSaveModal(true)}
           className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
         >
-          <Save className="h-4 w-4" /> Kaydet
+          <Save className="h-4 w-4" /> {t('sql.save')}
         </button>
         <button
           type="button"
@@ -380,7 +388,7 @@ const SqlEditorPage: React.FC = () => {
               : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
           }`}
         >
-          <History className="h-4 w-4" /> Geçmiş
+          <History className="h-4 w-4" /> {t('sql.history')}
         </button>
         <button
           type="button"
@@ -391,7 +399,7 @@ const SqlEditorPage: React.FC = () => {
               : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
           }`}
         >
-          <Save className="h-4 w-4" /> Kayıtlı
+          <Save className="h-4 w-4" /> {t('sql.saved')}
         </button>
         <button
           type="button"
@@ -399,13 +407,13 @@ const SqlEditorPage: React.FC = () => {
           disabled={!currentResult?.rows?.length}
           className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
         >
-          <Download className="h-4 w-4" /> CSV
+          <Download className="h-4 w-4" /> {t('sql.csv')}
         </button>
       </div>
 
       {!instanceKey && (
         <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-          SQL çalıştırmak için üstten bir instance seçin.
+          {t('sql.needInstance')}
         </p>
       )}
 
@@ -415,16 +423,14 @@ const SqlEditorPage: React.FC = () => {
             <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 dark:border-slate-800">
               <div>
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  SQL
+                  {t('sql.title')}
                 </h2>
-                <p className="text-[11px] text-slate-500">
-                  Seçili metin varsa yalnızca o çalışır · birden fazla ifade `;` ile ayrılabilir
-                </p>
+                <p className="text-[11px] text-slate-500">{t('sql.hint')}</p>
               </div>
               <div className="flex gap-1">
                 <button
                   type="button"
-                  title="Temizle"
+                  title={t('common.clear')}
                   onClick={() => setSqlQuery('')}
                   className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
                 >
@@ -432,10 +438,10 @@ const SqlEditorPage: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  title="Kopyala"
+                  title={t('common.copy')}
                   onClick={() => {
                     void navigator.clipboard.writeText(sqlQuery)
-                    notify('success', 'Kopyalandı')
+                    notify('success', t('sql.copied'))
                   }}
                   className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
                 >
@@ -448,7 +454,7 @@ const SqlEditorPage: React.FC = () => {
               value={sqlQuery}
               onChange={(e) => setSqlQuery(e.target.value)}
               spellCheck={false}
-              placeholder="SELECT * FROM ..."
+              placeholder={t('sql.placeholder')}
               className="min-h-0 flex-1 resize-none border-0 bg-transparent px-3 py-3 font-mono text-sm text-slate-900 outline-none focus:ring-0 dark:text-slate-100"
               style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' }}
             />
@@ -457,7 +463,7 @@ const SqlEditorPage: React.FC = () => {
               <input
                 value={aiPrompt}
                 onChange={(e) => setAiPrompt(e.target.value)}
-                placeholder="AI: örn. son 10 siparişi listele"
+                placeholder={t('sql.aiPlaceholder')}
                 className="min-w-[12rem] flex-1 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
               />
               <button
@@ -471,7 +477,7 @@ const SqlEditorPage: React.FC = () => {
                 ) : (
                   <Sparkles className="h-3.5 w-3.5" />
                 )}
-                AI’dan yaz
+                {t('sql.aiWrite')}
               </button>
             </div>
           </div>
@@ -479,7 +485,7 @@ const SqlEditorPage: React.FC = () => {
           <div className="flex min-h-[10rem] flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 dark:border-slate-800">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Sonuç
+                {t('sql.result')}
               </h3>
               {resultSummary && (
                 <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
@@ -492,16 +498,14 @@ const SqlEditorPage: React.FC = () => {
             {currentError && (
               <div className="m-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
                 <div className="mb-1 flex items-center gap-2 font-medium">
-                  <AlertCircle className="h-4 w-4" /> Hata
+                  <AlertCircle className="h-4 w-4" /> {t('common.error')}
                 </div>
                 <pre className="whitespace-pre-wrap font-mono text-xs">{currentError}</pre>
               </div>
             )}
 
             {!currentError && !currentResult && (
-              <p className="p-4 text-sm text-slate-500">
-                Henüz sonuç yok. Sorgu yazıp Çalıştır’a basın.
-              </p>
+              <p className="p-4 text-sm text-slate-500">{t('sql.noResult')}</p>
             )}
 
             {currentResult && currentResult.rows.length > 0 && (
@@ -544,8 +548,11 @@ const SqlEditorPage: React.FC = () => {
             {currentResult && currentResult.rows.length === 0 && !currentError && (
               <p className="p-4 text-sm text-slate-600 dark:text-slate-300">
                 {currentResult.command
-                  ? `Komut: ${currentResult.command} · etkilenen satır: ${currentResult.rowCount ?? 0}`
-                  : 'Sonuç satırı yok'}
+                  ? t('sql.command', {
+                      command: currentResult.command,
+                      count: currentResult.rowCount ?? 0,
+                    })
+                  : t('sql.noRows')}
               </p>
             )}
           </div>
@@ -555,7 +562,7 @@ const SqlEditorPage: React.FC = () => {
           <aside className="flex w-72 shrink-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 dark:border-slate-800">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {showSide === 'history' ? 'Geçmiş' : 'Kayıtlı sorgular'}
+                {showSide === 'history' ? t('sql.history') : t('sql.saved')}
               </h3>
               <button
                 type="button"
@@ -568,7 +575,7 @@ const SqlEditorPage: React.FC = () => {
             <div className="min-h-0 flex-1 overflow-y-auto">
               {showSide === 'history' &&
                 (queryHistory.length === 0 ? (
-                  <p className="p-3 text-xs text-slate-500">Henüz geçmiş yok</p>
+                  <p className="p-3 text-xs text-slate-500">{t('sql.historyEmpty')}</p>
                 ) : (
                   queryHistory.map((item) => (
                     <div
@@ -609,7 +616,7 @@ const SqlEditorPage: React.FC = () => {
 
               {showSide === 'saved' &&
                 (savedQueries.length === 0 ? (
-                  <p className="p-3 text-xs text-slate-500">Kayıtlı sorgu yok</p>
+                  <p className="p-3 text-xs text-slate-500">{t('sql.savedEmpty')}</p>
                 ) : (
                   savedQueries.map((q) => (
                     <div
@@ -652,26 +659,26 @@ const SqlEditorPage: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-slate-900">
             <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-              Sorguyu kaydet
+              {t('sql.saveTitle')}
             </h3>
             <div className="mt-4 space-y-3">
               <label className="block text-xs text-slate-500">
-                İsim
+                {t('sql.saveName')}
                 <input
                   value={saveName}
                   onChange={(e) => setSaveName(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
-                  placeholder="Örn. Aktif kullanıcılar"
+                  placeholder={t('sql.saveNamePh')}
                 />
               </label>
               <label className="block text-xs text-slate-500">
-                Açıklama
+                {t('sql.saveDesc')}
                 <textarea
                   value={saveDescription}
                   onChange={(e) => setSaveDescription(e.target.value)}
                   rows={3}
                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
-                  placeholder="Opsiyonel"
+                  placeholder={t('sql.saveDescPh')}
                 />
               </label>
             </div>
@@ -681,14 +688,14 @@ const SqlEditorPage: React.FC = () => {
                 onClick={() => setShowSaveModal(false)}
                 className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                İptal
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
                 onClick={saveQuery}
                 className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
               >
-                Kaydet
+                {t('common.save')}
               </button>
             </div>
           </div>

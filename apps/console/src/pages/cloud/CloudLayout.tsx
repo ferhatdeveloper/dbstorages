@@ -1,5 +1,6 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
+import { useLocale } from '@graphcore/shared'
 import {
   Server,
   HardDrive,
@@ -20,70 +21,107 @@ import {
   Lock,
 } from 'lucide-react'
 
-type Tab = { to: string; label: string; icon: React.ComponentType<{ className?: string }> }
+type TabDef = {
+  to: string
+  labelKey: string
+  icon: React.ComponentType<{ className?: string }>
+}
 
-const groups: { id: string; label: string; tabs: Tab[] }[] = [
+const GROUP_DEFS: { id: string; labelKey: string; tabs: TabDef[] }[] = [
   {
     id: 'compute',
-    label: 'Compute',
+    labelKey: 'cloud.group.compute',
     tabs: [
-      { to: '/cloud/providers', label: 'Providers', icon: CloudCog },
-      { to: '/cloud/servers', label: 'Servers', icon: Server },
-      { to: '/cloud/placement-groups', label: 'Placement Groups', icon: Layers },
+      { to: '/cloud/providers', labelKey: 'cloud.nav.providers', icon: CloudCog },
+      { to: '/cloud/servers', labelKey: 'cloud.nav.servers', icon: Server },
+      {
+        to: '/cloud/placement-groups',
+        labelKey: 'cloud.nav.placementGroups',
+        icon: Layers,
+      },
     ],
   },
   {
     id: 'storage',
-    label: 'Storage',
+    labelKey: 'cloud.group.storage',
     tabs: [
-      { to: '/cloud/volumes', label: 'Volumes', icon: HardDrive },
-      { to: '/cloud/snapshots', label: 'Snapshots', icon: Camera },
+      { to: '/cloud/volumes', labelKey: 'cloud.nav.volumes', icon: HardDrive },
+      { to: '/cloud/snapshots', labelKey: 'cloud.nav.snapshots', icon: Camera },
     ],
   },
   {
     id: 'network',
-    label: 'Networking',
+    labelKey: 'cloud.group.network',
     tabs: [
-      { to: '/cloud/networks', label: 'Networks', icon: Network },
-      { to: '/cloud/primary-ips', label: 'Primary IPs', icon: Globe },
-      { to: '/cloud/floating-ips', label: 'Floating IPs', icon: Share2 },
-      { to: '/cloud/load-balancers', label: 'Load Balancers', icon: Scale },
-      { to: '/cloud/dns', label: 'DNS / PTR', icon: AtSign },
+      { to: '/cloud/networks', labelKey: 'cloud.nav.networks', icon: Network },
+      { to: '/cloud/primary-ips', labelKey: 'cloud.nav.primaryIps', icon: Globe },
+      {
+        to: '/cloud/floating-ips',
+        labelKey: 'cloud.nav.floatingIps',
+        icon: Share2,
+      },
+      {
+        to: '/cloud/load-balancers',
+        labelKey: 'cloud.nav.loadBalancers',
+        icon: Scale,
+      },
+      { to: '/cloud/dns', labelKey: 'cloud.nav.dns', icon: AtSign },
     ],
   },
   {
     id: 'security',
-    label: 'Security',
+    labelKey: 'cloud.group.security',
     tabs: [
-      { to: '/cloud/vpn', label: 'VPN / WireGuard', icon: Lock },
-      { to: '/cloud/firewalls', label: 'Firewalls', icon: Shield },
-      { to: '/cloud/certificates', label: 'Certificates', icon: FileKey },
-      { to: '/cloud/ssh-keys', label: 'SSH Keys', icon: Key },
+      { to: '/cloud/vpn', labelKey: 'cloud.nav.vpn', icon: Lock },
+      { to: '/cloud/firewalls', labelKey: 'cloud.nav.firewalls', icon: Shield },
+      {
+        to: '/cloud/certificates',
+        labelKey: 'cloud.nav.certificates',
+        icon: FileKey,
+      },
+      { to: '/cloud/ssh-keys', labelKey: 'cloud.nav.sshKeys', icon: Key },
     ],
   },
   {
     id: 'ops',
-    label: 'Observability',
+    labelKey: 'cloud.group.ops',
     tabs: [
-      { to: '/cloud/activity', label: 'Activity', icon: Activity },
-      { to: '/cloud/jobs', label: 'Jobs', icon: ListTodo },
-      { to: '/cloud/parity', label: 'Parity', icon: TableProperties },
+      { to: '/cloud/activity', labelKey: 'cloud.nav.activity', icon: Activity },
+      { to: '/cloud/jobs', labelKey: 'cloud.nav.jobs', icon: ListTodo },
+      { to: '/cloud/parity', labelKey: 'cloud.nav.parity', icon: TableProperties },
     ],
   },
 ]
 
 const CloudLayout: React.FC = () => {
+  const { t } = useLocale()
+
+  const groups = useMemo(
+    () =>
+      GROUP_DEFS.map((g) => ({
+        id: g.id,
+        label: t(g.labelKey),
+        tabs: g.tabs.map((tab) => ({
+          to: tab.to,
+          label: t(tab.labelKey),
+          icon: tab.icon,
+        })),
+      })),
+    [t]
+  )
+
   return (
     <div className="flex h-full overflow-hidden">
-      {/* Nested resource sidebar — Hetzner Cloud style */}
       <aside className="w-[200px] shrink-0 overflow-y-auto border-r border-slate-800/80 bg-[#0c1218]">
         <div className="border-b border-slate-800/80 px-3 py-3">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Resources
+            {t('cloud.resources')}
           </div>
-          <div className="mt-0.5 text-[13px] font-semibold text-slate-100">Cloud</div>
+          <div className="mt-0.5 text-[13px] font-semibold text-slate-100">
+            {t('cloud.cloud')}
+          </div>
         </div>
-        <nav className="space-y-3 p-2" aria-label="Cloud resources">
+        <nav className="space-y-3 p-2" aria-label={t('cloud.resources')}>
           {groups.map((group) => (
             <div key={group.id}>
               <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">

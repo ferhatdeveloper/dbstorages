@@ -1,10 +1,16 @@
 import React, { useState } from 'react'
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react'
-import { useAuth, redirectToConsole, CONSOLE_URL } from '@graphcore/shared'
+import {
+  useAuth,
+  redirectToConsole,
+  CONSOLE_URL,
+  useLocale,
+} from '@graphcore/shared'
 import MarketingShell from '../components/MarketingShell'
 
 const LoginPage = () => {
+  const { t } = useLocale()
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -38,13 +44,15 @@ const LoginPage = () => {
           navigate(next)
           return
         }
-        const consolePath = (location.state as any)?.consolePath as string | undefined
+        const consolePath = (location.state as any)?.consolePath as
+          | string
+          | undefined
         redirectToConsole(token, consolePath || '/dashboard')
       } else {
-        setError('Giriş başarısız. Lütfen bilgilerinizi kontrol edin.')
+        setError(t('web.auth.loginFail'))
       }
     } catch {
-      setError('Bir hata oluştu. Lütfen tekrar deneyin.')
+      setError(t('web.auth.genericError'))
     } finally {
       setLoading(false)
     }
@@ -63,18 +71,15 @@ const LoginPage = () => {
       <div className="hz-auth-stage">
         <div className="hz-auth-card">
           <div className="hz-auth-head">
-            <h1>Giriş yap</h1>
-            <p>
-              Hesabınıza giriş yapın. Başarılı giriş sonrası Console açılır (
-              {CONSOLE_URL}).
-            </p>
+            <h1>{t('web.auth.loginTitle')}</h1>
+            <p>{t('web.auth.loginBody', { url: CONSOLE_URL })}</p>
           </div>
 
           {error && <div className="pricing-error mb-4">{error}</div>}
 
           <form onSubmit={handleSubmit} className="hz-auth-form">
             <div>
-              <label htmlFor="email">E-posta</label>
+              <label htmlFor="email">{t('web.auth.email')}</label>
               <div className="hz-input-wrap">
                 <Mail className="hz-input-icon" />
                 <input
@@ -90,7 +95,7 @@ const LoginPage = () => {
               </div>
             </div>
             <div>
-              <label htmlFor="password">Şifre</label>
+              <label htmlFor="password">{t('web.auth.password')}</label>
               <div className="hz-input-wrap">
                 <Lock className="hz-input-icon" />
                 <input
@@ -107,7 +112,7 @@ const LoginPage = () => {
                   type="button"
                   className="hz-input-toggle"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label="Şifreyi göster"
+                  aria-label={t('web.auth.password')}
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -120,16 +125,20 @@ const LoginPage = () => {
                 checked={formData.rememberMe}
                 onChange={handleInputChange}
               />
-              Beni hatırla
+              {t('web.auth.remember')}
             </label>
-            <button type="submit" className="hz-btn-solid hz-btn-block" disabled={loading}>
-              {loading ? 'Giriş yapılıyor…' : 'Giriş yap'}
+            <button
+              type="submit"
+              className="hz-btn-solid hz-btn-block"
+              disabled={loading}
+            >
+              {loading ? '…' : t('web.auth.submitLogin')}
             </button>
           </form>
 
           <p className="hz-auth-foot">
-            Hesabınız yok mu?{' '}
-            <Link to="/register">Kayıt olun</Link>
+            {t('web.auth.noAccount')}{' '}
+            <Link to="/register">{t('web.auth.registerLink')}</Link>
           </p>
         </div>
       </div>

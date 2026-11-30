@@ -9,7 +9,7 @@ import {
   Shield,
   Zap,
 } from 'lucide-react'
-import { useCurrency } from '@graphcore/shared'
+import { useCurrency, useLocale } from '@graphcore/shared'
 import MarketingShell from '../components/MarketingShell'
 import { useCart } from '../context/CartContext'
 import {
@@ -20,6 +20,7 @@ import {
 } from '../data/backupPlans'
 
 const StoragePage: React.FC = () => {
+  const { t } = useLocale()
   const { formatCents, fxHint } = useCurrency()
   const { addItem, billingInterval, setInterval } = useCart()
   const navigate = useNavigate()
@@ -47,7 +48,7 @@ const StoragePage: React.FC = () => {
         description: plan.description,
       },
     })
-    setToast(`${plan.name} sepete eklendi`)
+    setToast(t('web.storage.added', { name: plan.name }))
     window.setTimeout(() => setToast(''), 2800)
   }
 
@@ -56,20 +57,16 @@ const StoragePage: React.FC = () => {
       <section className="hz-hero hz-storage-hero">
         <div className="hz-hero-inner">
           <div className="hz-hero-copy">
-            <span className="hz-pill">Veeam Backup · QNAP NAS</span>
-            <h1>QNAP NAS için Veeam Backup depolama</h1>
-            <p>
-              S3 uyumlu object storage — Veeam Backup &amp; Replication ve QNAP
-              Hybrid Backup Sync ile doğrudan bağlanır. Kota, anahtar ve endpoint
-              Studio’dan.
-            </p>
+            <span className="hz-pill">{t('web.storage.pill')}</span>
+            <h1>{t('web.storage.heroTitle')}</h1>
+            <p>{t('web.storage.heroBody')}</p>
             <div className="hz-vps-hero-actions">
               <a href="#backup-plans" className="hz-btn-ghost">
-                Paketleri gör
+                {t('web.storage.seePlans')}
                 <ArrowRight size={18} />
               </a>
               <Link to="/cart" className="hz-btn-solid hz-btn-on-hero">
-                Sepete git
+                {t('web.storage.goCart')}
               </Link>
             </div>
           </div>

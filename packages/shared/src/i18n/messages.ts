@@ -1,8 +1,20 @@
 import type { AppLocale } from './types'
+import {
+  consoleExtrasDe,
+  consoleExtrasEn,
+  consoleExtrasTr,
+} from './consoleExtras'
+import {
+  webMarketingDe,
+  webMarketingEn,
+  webMarketingTr,
+} from './webMarketing'
 
 type Dict = Record<string, string>
 
 const tr: Dict = {
+  ...consoleExtrasTr,
+  ...webMarketingTr,
   'common.language': 'Dil',
   'common.theme': 'Tema',
   'common.currency': 'Para birimi',
@@ -110,6 +122,8 @@ const tr: Dict = {
 }
 
 const en: Dict = {
+  ...consoleExtrasEn,
+  ...webMarketingEn,
   'common.language': 'Language',
   'common.theme': 'Theme',
   'common.currency': 'Currency',
@@ -215,6 +229,8 @@ const en: Dict = {
 }
 
 const de: Dict = {
+  ...consoleExtrasDe,
+  ...webMarketingDe,
   'common.language': 'Sprache',
   'common.theme': 'Design',
   'common.currency': 'Währung',

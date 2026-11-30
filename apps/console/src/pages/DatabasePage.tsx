@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Database, Plus, Settings, TestTube, Trash2, Copy, ExternalLink } from 'lucide-react';
+import { useLocale } from '@graphcore/shared';
 
 const DatabasePage = () => {
+  const { t } = useLocale();
   const [selectedConnection, setSelectedConnection] = useState(1);
 
   const connections = [
@@ -106,7 +108,7 @@ const DatabasePage = () => {
       <div className="bg-white border-b px-6 py-4">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Veritabanı</h1>
+            <h1 className="text-2xl font-bold text-gray-900">{t('studio.database.title')}</h1>
             <p className="text-gray-600 mt-1">Veritabanı bağlantıları ve yönetimi</p>
           </div>
           <div className="flex items-center gap-3">

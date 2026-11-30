@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
-import { apiService, useCurrency } from '@graphcore/shared'
+import { apiService, useCurrency, useLocale } from '@graphcore/shared'
 import MarketingShell from '../components/MarketingShell'
 import { useCart } from '../context/CartContext'
 import {
@@ -25,6 +25,7 @@ type TldPrice = {
 }
 
 const DomainSearchPage: React.FC = () => {
+  const { t } = useLocale()
   const { addItem, count } = useCart()
   const { formatCents, currency } = useCurrency()
   const navigate = useNavigate()
@@ -124,9 +125,9 @@ const DomainSearchPage: React.FC = () => {
     <MarketingShell>
       <div className="hz-page-band hz-page-band-sm">
         <div className="hz-page-band-inner">
-          <span className="hz-pill">Domain</span>
-          <h1>Alan adı kaydı</h1>
-          <p>Sorgula, sepete ekle, ödemeyi sepetten tamamla.</p>
+          <span className="hz-pill">{t('web.domain.pill')}</span>
+          <h1>{t('web.domain.title')}</h1>
+          <p>{t('web.domain.lead')}</p>
           <p className="hz-honesty-notice" role="note">
             Kayıt kurumu bağlantısı tamamlanana kadar domain siparişleri ödeme
             sonrası beklemede ve manuel işlenir.
@@ -139,10 +140,10 @@ const DomainSearchPage: React.FC = () => {
         <div className="hz-domain-bridge hz-domains-search">
           <div className="hz-domain-card">
             <div className="hz-domain-card-head">
-              <h2>Alan adını ara</h2>
+              <h2>{t('web.domain.searchTitle')}</h2>
               {count > 0 && (
                 <Link to="/cart" className="hz-domain-more">
-                  Sepet ({count})
+                  {t('web.domain.cartCount', { count })}
                   <ChevronRight size={16} />
                 </Link>
               )}
@@ -152,8 +153,8 @@ const DomainSearchPage: React.FC = () => {
                 type="search"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="ornek veya ornek.com"
-                aria-label="Domain sorgusu"
+                placeholder={t('web.home.domainPh')}
+                aria-label={t('web.home.domainAria')}
                 autoFocus
               />
               <button
@@ -161,13 +162,13 @@ const DomainSearchPage: React.FC = () => {
                 className="hz-domain-submit"
                 disabled={loading || !q.trim()}
               >
-                {loading ? '…' : 'Sorgula'}
+                {loading ? '…' : t('web.home.search')}
               </button>
             </form>
             {error && <p className="hz-domain-msg is-err">{error}</p>}
             {toast && (
               <p className="hz-domain-msg is-ok">
-                {toast} — <Link to="/cart">Sepete git</Link>
+                {toast} — <Link to="/cart">{t('web.home.goCart')}</Link>
               </p>
             )}
           </div>
