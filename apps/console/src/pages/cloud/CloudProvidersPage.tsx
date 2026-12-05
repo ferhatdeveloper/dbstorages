@@ -29,6 +29,8 @@ type Provider = {
   config?: {
     baseUrl?: string
     endpoint?: string
+    defaultRegion?: string
+    region?: string
     envFallback?: string
     hasEnvToken?: boolean
     seeded?: boolean
@@ -47,7 +49,17 @@ const CloudProvidersPage: React.FC = () => {
   const [slug, setSlug] = useState('managed')
   const [endpoint, setEndpoint] = useState('')
   const [apiKey, setApiKey] = useState('')
+  const [awsAccessKeyId, setAwsAccessKeyId] = useState('')
+  const [awsRegion, setAwsRegion] = useState('eu-central-1')
   const [saving, setSaving] = useState(false)
+
+  const AWS_REGIONS = [
+    'eu-central-1',
+    'eu-west-1',
+    'us-east-1',
+    'us-west-2',
+    'ap-southeast-1',
+  ]
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -76,16 +88,36 @@ const CloudProvidersPage: React.FC = () => {
     setSaving(true)
     setError('')
     try {
-      const config = endpoint.trim() ? { baseUrl: endpoint.trim() } : undefined
+      let config: Record<string, string> | undefined
+      let keyPayload: string | undefined
+
+      if (slug === 'aws') {
+        const region = (awsRegion || endpoint || 'eu-central-1').trim()
+        config = { defaultRegion: region }
+        if (awsAccessKeyId.trim() && apiKey.trim()) {
+          keyPayload = JSON.stringify({
+            accessKeyId: awsAccessKeyId.trim(),
+            secretAccessKey: apiKey.trim(),
+          })
+        } else if (apiKey.trim()) {
+          keyPayload = apiKey.trim()
+        }
+      } else {
+        config = endpoint.trim() ? { baseUrl: endpoint.trim() } : undefined
+        keyPayload = apiKey || undefined
+      }
+
       await apiService.cloudCreateProvider({
         name,
         slug,
-        apiKey: apiKey || undefined,
+        apiKey: keyPayload,
         config,
       })
       setName('')
       setApiKey('')
       setEndpoint('')
+      setAwsAccessKeyId('')
+      setAwsRegion('eu-central-1')
       setShowForm(false)
       await load()
     } catch (err: any) {
@@ -95,8 +127,13 @@ const CloudProvidersPage: React.FC = () => {
     }
   }
 
-  const endpointOf = (r: Provider) =>
-    r.config?.baseUrl || r.config?.endpoint || '— (varsayılan)'
+  const endpointOf = (r: Provider) => {
+    const cfg = r.config as { defaultRegion?: string; region?: string } | undefined
+    if (String(r.slug).toLowerCase() === 'aws') {
+      return cfg?.defaultRegion || cfg?.region || 'eu-central-1'
+    }
+    return r.config?.baseUrl || r.config?.endpoint || '— (varsayılan)'
+  }
 
   const keyLabel = (r: Provider) => {
     if (r.hasApiKey) return '•••••••• (kayıtlı)'
@@ -107,7 +144,7 @@ const CloudProvidersPage: React.FC = () => {
 
   const needsToken = rows.filter(
     (r) =>
-      ['hetzner', 'hostinger'].includes(String(r.slug || '').toLowerCase()) &&
+      ['hetzner', 'hostinger', 'aws'].includes(String(r.slug || '').toLowerCase()) &&
       !r.hasApiKey &&
       !r.config?.hasEnvToken
   )
@@ -227,7 +264,7 @@ const CloudProvidersPage: React.FC = () => {
               value={slug}
               onChange={(e) => setSlug(e.target.value)}
             >
-              {(slugs.length ? slugs : ['managed', 'hetzner', 'hostinger']).map((s) => (
+              {(slugs.length ? slugs : ['managed', 'hetzner', 'hostinger', 'aws']).map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>
@@ -240,30 +277,77 @@ const CloudProvidersPage: React.FC = () => {
               hesabınızdan ücret alır; Windows şablonu yok.
             </p>
           )}
-          <label className="grid gap-1 text-xs text-slate-500 dark:text-slate-400">
-            Endpoint (API base URL, opsiyonel)
-            <input
-              className={`${cloudFieldClass} font-mono`}
-              placeholder={
-                slug === 'hostinger'
-                  ? 'https://developers.hostinger.com (varsayılan)'
-                  : 'https://api.example.com/v1'
-              }
-              value={endpoint}
-              onChange={(e) => setEndpoint(e.target.value)}
-            />
-          </label>
-          <label className="grid gap-1 text-xs text-slate-500 dark:text-slate-400">
-            API Key
-            <input
-              type="password"
-              autoComplete="off"
-              className={cloudFieldClass}
-              placeholder="•••••••• (şifreli saklanır; boş = env varsayılanı)"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-            />
-          </label>
+          {slug === 'aws' && (
+            <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-950 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100">
+              {t('cloud.providers.awsHint')}
+            </p>
+          )}
+          {slug === 'aws' ? (
+            <>
+              <label className="grid gap-1 text-xs text-slate-500 dark:text-slate-400">
+                Default region
+                <select
+                  className={cloudFieldClass}
+                  value={awsRegion}
+                  onChange={(e) => setAwsRegion(e.target.value)}
+                >
+                  {AWS_REGIONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-1 text-xs text-slate-500 dark:text-slate-400">
+                Access Key ID
+                <input
+                  className={`${cloudFieldClass} font-mono`}
+                  placeholder="AKIA…"
+                  autoComplete="off"
+                  value={awsAccessKeyId}
+                  onChange={(e) => setAwsAccessKeyId(e.target.value)}
+                />
+              </label>
+              <label className="grid gap-1 text-xs text-slate-500 dark:text-slate-400">
+                Secret Access Key
+                <input
+                  type="password"
+                  autoComplete="off"
+                  className={cloudFieldClass}
+                  placeholder="•••••••• (şifreli saklanır; boş = env varsayılanı)"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                />
+              </label>
+            </>
+          ) : (
+            <>
+              <label className="grid gap-1 text-xs text-slate-500 dark:text-slate-400">
+                Endpoint (API base URL, opsiyonel)
+                <input
+                  className={`${cloudFieldClass} font-mono`}
+                  placeholder={
+                    slug === 'hostinger'
+                      ? 'https://developers.hostinger.com (varsayılan)'
+                      : 'https://api.example.com/v1'
+                  }
+                  value={endpoint}
+                  onChange={(e) => setEndpoint(e.target.value)}
+                />
+              </label>
+              <label className="grid gap-1 text-xs text-slate-500 dark:text-slate-400">
+                API Key
+                <input
+                  type="password"
+                  autoComplete="off"
+                  className={cloudFieldClass}
+                  placeholder="•••••••• (şifreli saklanır; boş = env varsayılanı)"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                />
+              </label>
+            </>
+          )}
         </form>
       </CloudSlideOver>
     </div>

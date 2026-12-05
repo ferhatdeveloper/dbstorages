@@ -1,10 +1,12 @@
 /**
- * Retail markup over upstream (Hetzner) list prices.
- * Currency: EUR excl. VAT (same basis as Hetzner Cloud list prices).
+ * Retail markup over upstream list prices.
+ * Default catalog currency EUR (Hetzner); AWS uses USD via enrich currency field.
  * retailPrice = round(providerPrice * RETAIL_MARKUP, 2)
  */
 const RETAIL_MARKUP = 1.2;
 const CURRENCY = 'EUR';
+/** Hours/month for On-Demand display estimates (AWS convention). */
+const HOURS_PER_MONTH = 730;
 
 /**
  * @param {number|string|null|undefined} providerPrice
@@ -15,6 +17,18 @@ function applyRetailMarkup(providerPrice) {
   const n = Number(providerPrice);
   if (!Number.isFinite(n) || n < 0) return null;
   return Math.round(n * RETAIL_MARKUP * 100) / 100;
+}
+
+/**
+ * Convert On-Demand hourly USD to estimated monthly.
+ * @param {number|string|null|undefined} hourly
+ * @returns {number|null}
+ */
+function hourlyToMonthly(hourly) {
+  if (hourly == null || hourly === '') return null;
+  const n = Number(hourly);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.round(n * HOURS_PER_MONTH * 10000) / 10000;
 }
 
 /**
@@ -33,8 +47,8 @@ function extractMonthlyNet(priceEntry) {
 }
 
 /**
- * Pick a representative monthly provider price from Hetzner prices[] array.
- * Prefers EU location (nbg1/fsn1/hel1), else first entry.
+ * Pick a representative monthly provider price from prices[] array.
+ * Prefers preferredLocation, then EU Hetzner locs / common AWS regions, else first.
  * @param {Array|null|undefined} prices
  * @param {string} [preferredLocation]
  * @returns {number|null}
@@ -42,18 +56,31 @@ function extractMonthlyNet(priceEntry) {
 function pickProviderMonthly(prices, preferredLocation) {
   if (!Array.isArray(prices) || !prices.length) return null;
   const prefer = preferredLocation || 'nbg1';
-  const eu = ['nbg1', 'fsn1', 'hel1'];
-  const match =
-    prices.find((p) => p.location === prefer) ||
-    prices.find((p) => eu.includes(p.location)) ||
-    prices[0];
+  const preferred = [
+    prefer,
+    'nbg1',
+    'fsn1',
+    'hel1',
+    'eu-central-1',
+    'eu-west-1',
+    'us-east-1',
+    'any',
+  ];
+  let match = null;
+  for (const loc of preferred) {
+    match = prices.find((p) => p.location === loc);
+    if (match) break;
+  }
+  if (!match) match = prices[0];
   return extractMonthlyNet(match);
 }
 
 module.exports = {
   RETAIL_MARKUP,
   CURRENCY,
+  HOURS_PER_MONTH,
   applyRetailMarkup,
+  hourlyToMonthly,
   extractMonthlyNet,
   pickProviderMonthly,
 };

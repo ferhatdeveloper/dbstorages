@@ -10,6 +10,7 @@ const tabs = [
   { to: '/supervisor/tenants', label: 'Tenant’lar' },
   { to: '/supervisor/payments', label: 'Ödemeler' },
   { to: '/supervisor/servers', label: 'Cloud sunucular' },
+  { to: '/supervisor/tickets', label: 'Ticket’lar' },
 ]
 
 const SupervisorLayout: React.FC = () => {

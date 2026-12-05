@@ -173,7 +173,9 @@ export const consoleExtrasTr: Dict = {
   'cloud.providers.add': 'Provider ekle',
   'cloud.providers.empty': 'Henüz provider yok',
   'cloud.providers.emptyHint':
-    'Managed, Hetzner veya Hostinger provider ekleyerek sunucu provision’a başlayın.',
+    'Managed, Hetzner, Hostinger veya AWS provider ekleyerek sunucu provision’a başlayın.',
+  'cloud.providers.awsHint':
+    'BYOK: Access Key + Secret kendi AWS hesabınıza aittir. EC2 ücreti AWS faturasına yansır; panel On-Demand × 1.20 retail (USD) gösterir. IAM: EC2 + Pricing okuma/yazma yeterli.',
 
   'studio.tables.title': 'Tablo Editörü',
   'studio.tables.subtitle': 'Veritabanı tablolarını görüntüle ve düzenle',
@@ -366,7 +368,9 @@ export const consoleExtrasEn: Dict = {
   'cloud.providers.add': 'Add provider',
   'cloud.providers.empty': 'No providers yet',
   'cloud.providers.emptyHint':
-    'Add Managed, Hetzner or Hostinger to start provisioning.',
+    'Add Managed, Hetzner, Hostinger or AWS to start provisioning.',
+  'cloud.providers.awsHint':
+    'BYOK: Access Key + Secret belong to your AWS account. EC2 charges hit your AWS bill; the panel shows On-Demand × 1.20 retail (USD). IAM: EC2 + Pricing read/write is enough.',
 
   'studio.tables.title': 'Table Editor',
   'studio.tables.subtitle': 'Browse and edit database tables',
@@ -560,7 +564,9 @@ export const consoleExtrasDe: Dict = {
   'cloud.providers.add': 'Anbieter hinzufügen',
   'cloud.providers.empty': 'Noch keine Anbieter',
   'cloud.providers.emptyHint':
-    'Managed, Hetzner oder Hostinger hinzufügen zum Provisionieren.',
+    'Managed, Hetzner, Hostinger oder AWS hinzufügen zum Provisionieren.',
+  'cloud.providers.awsHint':
+    'BYOK: Access Key + Secret gehören zu Ihrem AWS-Konto. EC2-Kosten erscheinen auf der AWS-Rechnung; das Panel zeigt On-Demand × 1.20 Retail (USD).',
 
   'studio.tables.title': 'Table Editor',
   'studio.tables.subtitle': 'Datenbanktabellen anzeigen und bearbeiten',

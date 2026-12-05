@@ -17,11 +17,19 @@ function familyFromName(name) {
   if (n.startsWith('cax')) return 'cax';
   if (n.startsWith('cx')) return 'cx';
   if (n.startsWith('kvm') || n.includes('hostinger')) return 'kvm';
+  if (n.startsWith('t3a.') || n.startsWith('t3a')) return 't3a';
+  if (n.startsWith('t3.') || n === 't3') return 't3';
+  if (n.startsWith('m6i.') || n.startsWith('m6i')) return 'm6i';
+  if (n.startsWith('c6i.') || n.startsWith('c6i')) return 'c6i';
+  if (n.startsWith('r6i.') || n.startsWith('r6i')) return 'r6i';
   return 'other';
 }
 
 function cpuKindFromFamily(family) {
-  return family === 'ccx' ? 'dedicated' : 'shared';
+  if (family === 'ccx' || family === 'm6i' || family === 'c6i' || family === 'r6i') {
+    return 'dedicated';
+  }
+  return 'shared';
 }
 
 /**
@@ -111,7 +119,7 @@ function quoteServerType(serverTypeName) {
   }
   return {
     serverType: enriched.name,
-    currency: CURRENCY,
+    currency: enriched.currency || CURRENCY,
     costProviderMonthly: enriched.priceProviderMonthly,
     priceRetailMonthly: enriched.priceRetailMonthly,
     markup: RETAIL_MARKUP,

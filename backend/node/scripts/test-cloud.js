@@ -56,6 +56,7 @@ async function main() {
   assert(listSupportedSlugs().includes('hetzner'), 'slug hetzner registered');
   assert(listSupportedSlugs().includes('managed'), 'slug managed registered');
   assert(listSupportedSlugs().includes('hostinger'), 'slug hostinger registered');
+  assert(listSupportedSlugs().includes('aws'), 'slug aws registered');
   const driver = createProviderFromRow({ slug: 'managed' });
   assert(typeof driver.createServer === 'function', 'factory managed driver');
   const hzFactory = createProviderFromRow({
@@ -63,6 +64,17 @@ async function main() {
     config: {},
   }, { decryptedApiKey: 'test-token' });
   assert(typeof hzFactory.listImages === 'function', 'factory hostinger driver');
+  const awsFactory = createProviderFromRow(
+    { slug: 'aws', config: { defaultRegion: 'eu-central-1' } },
+    {
+      decryptedApiKey: JSON.stringify({
+        accessKeyId: 'AKIATEST',
+        secretAccessKey: 'secret',
+      }),
+    }
+  );
+  assert(typeof awsFactory.listServerTypes === 'function', 'factory aws driver');
+  assert(awsFactory.region === 'eu-central-1', 'aws default region from config');
 
   // Hetzner provider mapping without live API — inject fake client
   const { HetznerProvider } = require(path.join(
@@ -127,6 +139,126 @@ async function main() {
   assert(imgs.length >= 2, 'hetzner listImages filtered');
   assert(imgs.some((i) => i.osFamily === 'windows'), 'hetzner windows image filtered');
   assert(imgs.some((i) => /windows/i.test(i.name)), 'hetzner windows-2022 listed');
+
+  // AWS provider — credential parse + mocked EC2/Pricing clients
+  const {
+    AwsProvider,
+    parseAwsCredentials,
+    encodeAwsCredentials,
+  } = require(path.join(root, 'lib/cloud/providers/aws'));
+  const credJson = encodeAwsCredentials('AKIATEST123', 'wJalrXUtnFEMI/K7MDENG');
+  const parsedCred = parseAwsCredentials(credJson);
+  assert(parsedCred?.accessKeyId === 'AKIATEST123', 'aws json accessKeyId');
+  assert(parsedCred?.secretAccessKey?.startsWith('wJalr'), 'aws json secret');
+  const parsedColon = parseAwsCredentials('AKIATEST123:secretpart');
+  assert(parsedColon?.accessKeyId === 'AKIATEST123', 'aws colon accessKeyId');
+
+  const awsCalls = [];
+  const fakeEc2 = {
+    send: async (command) => {
+      const name = command?.constructor?.name || 'Unknown';
+      awsCalls.push({ name, input: command.input || command });
+      if (name === 'DescribeVpcsCommand') {
+        return { Vpcs: [{ VpcId: 'vpc-1' }] };
+      }
+      if (name === 'DescribeSecurityGroupsCommand') {
+        return { SecurityGroups: [] };
+      }
+      if (name === 'CreateSecurityGroupCommand') {
+        return { GroupId: 'sg-ssh' };
+      }
+      if (name === 'AuthorizeSecurityGroupIngressCommand') {
+        return {};
+      }
+      if (name === 'DescribeImagesCommand') {
+        return {
+          Images: [
+            {
+              ImageId: 'ami-ubuntu2404',
+              Name: 'ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-20260101',
+              Description: 'Ubuntu 24.04 LTS',
+              CreationDate: '2026-01-01T00:00:00.000Z',
+            },
+          ],
+        };
+      }
+      if (name === 'RunInstancesCommand') {
+        return {
+          Instances: [
+            {
+              InstanceId: 'i-abc123',
+              InstanceType: command.input.InstanceType,
+              ImageId: command.input.ImageId,
+              State: { Name: 'pending' },
+              PublicIpAddress: null,
+              Tags: [{ Key: 'Name', Value: 'aws-1' }],
+            },
+          ],
+        };
+      }
+      if (name === 'CreateTagsCommand') return {};
+      if (name === 'TerminateInstancesCommand') return {};
+      if (name === 'StartInstancesCommand') return {};
+      if (name === 'StopInstancesCommand') return {};
+      if (name === 'RebootInstancesCommand') return {};
+      return {};
+    },
+  };
+  const fakePricing = {
+    send: async () => ({
+      PriceList: [
+        JSON.stringify({
+          terms: {
+            OnDemand: {
+              term1: {
+                priceDimensions: {
+                  dim1: { pricePerUnit: { USD: '0.0104' } },
+                },
+              },
+            },
+          },
+        }),
+      ],
+    }),
+  };
+  const aws = new AwsProvider({
+    accessKeyId: 'AKIATEST',
+    secretAccessKey: 'secret',
+    region: 'eu-central-1',
+    ec2Client: fakeEc2,
+    pricingClient: fakePricing,
+  });
+  const awsImgs = await aws.listImages();
+  assert(awsImgs.some((i) => /ubuntu-24/.test(i.name)), 'aws ubuntu image');
+  const awsTypes = await aws.listServerTypes();
+  assert(awsTypes.some((t) => t.name === 't3.micro'), 'aws t3.micro listed');
+  const t3 = awsTypes.find((t) => t.name === 't3.micro');
+  assert(t3.currency === 'USD', 'aws currency USD');
+  assert(Number(t3.priceProviderMonthly) === 7.592, 'aws live hourly→monthly');
+  assert(Number(t3.priceRetailMonthly) === 9.11, 'aws retail markup');
+  const awsSrv = await aws.createServer({
+    name: 'aws-1',
+    serverType: 't3.micro',
+    image: 'ubuntu-24.04',
+    location: 'eu-central-1',
+  });
+  assert(awsSrv.server.externalId === 'i-abc123', 'aws createServer id');
+  assert(
+    awsCalls.some((c) => c.name === 'RunInstancesCommand'),
+    'aws RunInstances called'
+  );
+  await aws.powerOff('i-abc123');
+  await aws.powerOn('i-abc123');
+  await aws.reboot('i-abc123');
+  await aws.deleteServer('i-abc123');
+
+  const { findAwsSeedServerType } = require(path.join(
+    root,
+    'lib/cloud/catalog/awsSeed'
+  ));
+  const seedT3 = findAwsSeedServerType('t3.micro');
+  assert(seedT3?.priceProviderMonthly === 7.592, 'aws seed monthly');
+  assert(seedT3?.currency === 'USD', 'aws seed USD');
 
   // Service + queue with mock provider (in-memory store)
   const store = require(path.join(root, 'lib/store'));
@@ -199,24 +331,29 @@ async function main() {
   // Addon vps present, DB plan prices untouched
   const { getAddon, getPackage } = require(path.join(root, 'payments'));
   assert(getAddon('vps')?.contactOnly === true, 'vps addon contactOnly');
-  assert(getPackage('pro').priceCents === 3400, 'pro $34 untouched');
+  assert(getPackage('pro').priceCents === 3333, 'pro ≈$33.33 untouched');
   assert(getPackage('scale').priceCents === 5000, 'scale $50 untouched');
-  assert(getPackage('max').priceCents === 9900, 'max $99 untouched');
+  assert(getPackage('max').priceCents === 7500, 'max $75 untouched');
   assert(getAddon('backup').priceCents === 1000, 'backup $10 untouched');
 
   // Markup helper: retail = provider × 1.20
   const {
     applyRetailMarkup,
+    hourlyToMonthly,
     RETAIL_MARKUP,
     CURRENCY,
+    HOURS_PER_MONTH,
   } = require(path.join(root, 'lib/cloud/catalog/markup'));
   assert(RETAIL_MARKUP === 1.2, 'markup factor 1.2');
   assert(CURRENCY === 'EUR', 'catalog currency EUR');
+  assert(HOURS_PER_MONTH === 730, '730 hours/month');
   assert(applyRetailMarkup(5.49) === 6.59, '5.49 * 1.2 = 6.59');
   assert(applyRetailMarkup(8.49) === 10.19, '8.49 * 1.2 = 10.19');
   assert(applyRetailMarkup(19.49) === 23.39, '19.49 * 1.2 = 23.39');
   assert(applyRetailMarkup(0) === 0, 'zero markup');
   assert(applyRetailMarkup(null) === null, 'null markup');
+  assert(hourlyToMonthly(0.0104) === 7.592, 't3.micro hourly→monthly');
+  assert(applyRetailMarkup(hourlyToMonthly(0.0104)) === 9.11, 't3.micro retail');
 
   const { getPublicCatalog, findSeedServerType } = require(path.join(
     root,
@@ -229,9 +366,15 @@ async function main() {
   assert(cx23.priceProviderMonthly === 5.49, 'cx23 provider price');
   assert(cx23.priceRetailMonthly === 6.59, 'cx23 retail +20%');
   assert(cx23.cores === 2 && cx23.memoryGb === 4, 'cx23 specs');
+  const t3seed = findSeedServerType('t3.micro');
+  assert(t3seed?.currency === 'USD', 'findSeedServerType aws USD');
+  assert(t3seed?.priceProviderMonthly === 7.592, 'findSeedServerType aws monthly');
 
   const quote = CloudService.quoteServerType('cpx22');
   assert(quote.priceRetailMonthly === 23.39, 'quote cpx22 retail');
+  const quoteT3 = CloudService.quoteServerType('t3.micro');
+  assert(quoteT3?.currency === 'USD', 'quote t3.micro USD');
+  assert(Number(quoteT3?.priceRetailMonthly) === 9.11, 'quote t3.micro retail');
   assert(server.cost_provider === 5.49 || server.cost_provider == null || Number(server.cost_provider) >= 0, 'server cost fields optional on managed cx22');
 
   // Re-create with known seed type to assert cost_provider / price_retail
@@ -310,7 +453,11 @@ async function main() {
     matrix.some((m) => m.status === 'stub' && /metrics/i.test(m.action)),
     'metrics listed as stub'
   );
-  assert(getPackage('pro').priceCents === 3400, 'pro still $34 after parity');
+  assert(
+    matrix.some((m) => /AWS EC2/i.test(m.action)),
+    'parity lists AWS EC2'
+  );
+  assert(getPackage('pro').priceCents === 3333, 'pro still ≈$33.33 after parity');
 
   // WireGuard VPN add-on (per-user / peer)
   const VpnService = require(path.join(root, 'lib/cloud/vpn'));
@@ -320,9 +467,9 @@ async function main() {
   assert(vpnAddon.priceCents === 599, 'vpn €5.99/kullanıcı');
   assert(vpnAddon.pricingModel === 'per_user', 'vpn pricingModel per_user');
   assert(vpnAddon.currency === 'eur', 'vpn currency EUR');
-  assert(getPackage('pro').priceCents === 3400, 'pro untouched by vpn');
+  assert(getPackage('pro').priceCents === 3333, 'pro untouched by vpn');
   assert(getPackage('scale').priceCents === 5000, 'scale untouched');
-  assert(getPackage('max').priceCents === 9900, 'max untouched');
+  assert(getPackage('max').priceCents === 7500, 'max untouched');
 
   const bill0 = vpnBillingSummary(0);
   assert(bill0.totalCents === 0, '0 seats = €0');

@@ -400,3 +400,182 @@ export const SupervisorServersPage: React.FC = () => {
     </div>
   )
 }
+
+export const SupervisorTicketsPage: React.FC = () => {
+  const [rows, setRows] = useState<any[]>([])
+  const [status, setStatus] = useState('')
+  const [error, setError] = useState('')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [detail, setDetail] = useState<{ ticket: any; messages: any[] } | null>(
+    null
+  )
+  const [reply, setReply] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const load = () => {
+    apiService
+      .supportListAll(status || undefined)
+      .then((res) => setRows(res.data || []))
+      .catch((e) => setError(e.message || 'Yüklenemedi'))
+  }
+
+  useEffect(() => {
+    load()
+  }, [status])
+
+  const open = async (id: string) => {
+    setSelectedId(id)
+    setError('')
+    try {
+      const res = await apiService.supportGetTicket(id)
+      setDetail(res.data || null)
+    } catch (e: any) {
+      setError(e.message || 'Detay yüklenemedi')
+    }
+  }
+
+  const sendReply = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedId || !reply.trim()) return
+    setBusy(true)
+    try {
+      const res = await apiService.supportReply(selectedId, reply.trim())
+      setDetail(res.data || null)
+      setReply('')
+      load()
+    } catch (err: any) {
+      setError(err.message || 'Yanıt gönderilemedi')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const setTicketStatus = async (next: string) => {
+    if (!selectedId) return
+    setBusy(true)
+    try {
+      const res = await apiService.supportPatchTicket(selectedId, {
+        status: next,
+      })
+      setDetail(res.data || null)
+      load()
+    } catch (err: any) {
+      setError(err.message || 'Güncellenemedi')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-lg font-semibold text-slate-100">Destek ticket’ları</h1>
+        <select
+          className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-sm text-slate-200"
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+        >
+          <option value="">Tümü</option>
+          <option value="open">open</option>
+          <option value="pending">pending</option>
+          <option value="resolved">resolved</option>
+          <option value="closed">closed</option>
+        </select>
+      </div>
+      {error ? <p className="mb-3 text-sm text-red-400">{error}</p> : null}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="overflow-x-auto rounded border border-slate-800">
+          <table className="min-w-full text-left text-sm">
+            <thead className="bg-slate-900/80 text-[11px] uppercase tracking-wider text-slate-500">
+              <tr>
+                <th className="px-3 py-2">Konu</th>
+                <th className="px-3 py-2">E-posta</th>
+                <th className="px-3 py-2">Durum</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="px-3 py-6 text-center text-slate-500">
+                    Kayıt yok
+                  </td>
+                </tr>
+              ) : (
+                rows.map((t) => (
+                  <tr
+                    key={t.id}
+                    className={`cursor-pointer border-t border-slate-800 hover:bg-slate-900/50 ${
+                      selectedId === t.id ? 'bg-red-950/20' : ''
+                    }`}
+                    onClick={() => open(t.id)}
+                  >
+                    <td className="px-3 py-2 text-slate-200">{t.subject}</td>
+                    <td className="px-3 py-2 text-slate-400">{t.email}</td>
+                    <td className="px-3 py-2 text-slate-300">{t.status}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="rounded border border-slate-800 bg-[#121820] p-4">
+          {!detail ? (
+            <p className="text-sm text-slate-500">Ticket seçin</p>
+          ) : (
+            <>
+              <h2 className="font-semibold text-slate-100">{detail.ticket.subject}</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                {detail.ticket.email} · {detail.ticket.id}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {['open', 'pending', 'resolved', 'closed'].map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setTicketStatus(s)}
+                    className={`rounded px-2 py-1 text-[11px] ${
+                      detail.ticket.status === s
+                        ? 'bg-red-600 text-white'
+                        : 'bg-slate-800 text-slate-300'
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-4 max-h-72 space-y-2 overflow-y-auto">
+                {(detail.messages || []).map((m) => (
+                  <div
+                    key={m.id}
+                    className="rounded bg-slate-900/80 px-3 py-2 text-sm text-slate-200"
+                  >
+                    <div className="mb-1 text-[10px] uppercase text-slate-500">
+                      {m.author_type} · {m.author_name || '—'}
+                    </div>
+                    <div className="whitespace-pre-wrap">{m.body}</div>
+                  </div>
+                ))}
+              </div>
+              <form onSubmit={sendReply} className="mt-3 flex gap-2">
+                <input
+                  className="flex-1 rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm text-slate-100"
+                  placeholder="Staff yanıtı…"
+                  value={reply}
+                  onChange={(e) => setReply(e.target.value)}
+                />
+                <button
+                  type="submit"
+                  disabled={busy || !reply.trim()}
+                  className="rounded bg-red-600 px-3 py-1.5 text-sm text-white"
+                >
+                  Gönder
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

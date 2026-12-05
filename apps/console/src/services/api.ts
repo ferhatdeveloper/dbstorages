@@ -1276,6 +1276,55 @@ class ApiService {
       { method: 'DELETE' }
     );
   }
+
+  async supportContact() {
+    return this.request<{ success: boolean; data: any }>(
+      `${NODE_API_BASE}/support/contact`
+    );
+  }
+
+  async supportCreateTicket(body: Record<string, unknown>) {
+    return this.request<{ success: boolean; data: any }>(
+      `${NODE_API_BASE}/support`,
+      { method: 'POST', body: JSON.stringify(body) }
+    );
+  }
+
+  async supportListMine() {
+    return this.request<{ success: boolean; data: any[] }>(
+      `${NODE_API_BASE}/support/mine`
+    );
+  }
+
+  async supportGetTicket(id: string) {
+    return this.request<{ success: boolean; data: any }>(
+      `${NODE_API_BASE}/support/${encodeURIComponent(id)}`
+    );
+  }
+
+  async supportReply(id: string, message: string) {
+    return this.request<{ success: boolean; data: any }>(
+      `${NODE_API_BASE}/support/${encodeURIComponent(id)}/messages`,
+      { method: 'POST', body: JSON.stringify({ message }) }
+    );
+  }
+
+  async supportListAll(status?: string) {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+    return this.request<{ success: boolean; data: any[] }>(
+      `${NODE_API_BASE}/support${qs}`
+    );
+  }
+
+  async supportPatchTicket(
+    id: string,
+    body: { status?: string; priority?: string }
+  ) {
+    return this.request<{ success: boolean; data: any }>(
+      `${NODE_API_BASE}/support/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(body) }
+    );
+  }
 }
 
 export const apiService = new ApiService();

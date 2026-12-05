@@ -347,6 +347,11 @@ const CloudService = {
         name: 'Hostinger VPS',
         env: 'HOSTINGER_API_TOKEN',
       },
+      {
+        slug: 'aws',
+        name: 'AWS EC2',
+        env: 'AWS_ACCESS_KEY_ID',
+      },
     ];
     for (const s of seeds) {
       const hasEnv = Boolean(process.env[s.env]);

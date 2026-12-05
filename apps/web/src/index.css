@@ -2595,7 +2595,7 @@ html.dark .hz-ops-grid {
 
 .hz-footer-nav {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 1.5rem 1.25rem;
 }
 
@@ -2619,6 +2619,14 @@ html.dark .hz-ops-grid {
 
 .hz-footer-nav a:hover {
   color: #fff;
+}
+
+.hz-footer-location {
+  display: block;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  margin-top: 0.25rem;
 }
 
 .hz-footer-bar {

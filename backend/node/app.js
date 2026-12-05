@@ -42,6 +42,7 @@ const migrationsRoutes = require('./routes/migrations');
 const cloudRoutes = require('./routes/cloud');
 const { router: supervisorRoutes } = require('./routes/supervisor');
 const { router: domainsRoutes } = require('./routes/domains');
+const { router: supportRoutes } = require('./routes/support');
 const { ensureSupervisorSeed } = require('./lib/supervisor');
 const { getProvider, getPackage } = require('./payments');
 const provision = require('./lib/provision');
@@ -203,6 +204,7 @@ app.use('/api/migrations', migrationsRoutes);
 app.use('/api/cloud', cloudRoutes);
 app.use('/api/supervisor', supervisorRoutes);
 app.use('/api/domains', domainsRoutes);
+app.use('/api/support', supportRoutes);
 
 // SQL alias used by SqlEditorPage (/api/sql/execute)
 app.post('/api/sql/execute', (req, res, next) => {

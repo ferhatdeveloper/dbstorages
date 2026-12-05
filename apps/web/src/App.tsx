@@ -10,6 +10,7 @@ import CartPage from './pages/CartPage'
 import DomainSearchPage from './pages/DomainSearchPage'
 import BillingSuccessPage from './pages/BillingSuccessPage'
 import CryptoPayPage from './pages/CryptoPayPage'
+import ContactPage from './pages/ContactPage'
 import { CONSOLE_URL } from '@graphcore/shared'
 
 function ConsoleRedirect({ to = '/dashboard' }: { to?: string }) {
@@ -39,6 +40,7 @@ function App() {
       <Route path="/pricing" element={<Navigate to="/database" replace />} />
       <Route path="/cart" element={<CartPage />} />
       <Route path="/domains" element={<DomainSearchPage />} />
+      <Route path="/contact" element={<ContactPage />} />
       <Route path="/billing/success" element={<BillingSuccessPage />} />
       <Route path="/billing/crypto" element={<CryptoPayPage />} />
       {/* Dev-only fallback; prod nginx serves console for /app/* */}

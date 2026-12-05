@@ -37,6 +37,41 @@ const FAMILIES = {
     descriptionTr: 'Hostinger KVM planları. Genel amaçlı Linux VPS; ücret Hostinger hesabınızdan alınır.',
     shortHint: 'Hostinger · KVM',
   },
+  t3: {
+    id: 't3',
+    code: 'T3',
+    familyLabel: 'T3 — AWS burstable (Intel)',
+    descriptionTr: 'AWS EC2 burstable genel amaç. Düşük-orta trafik; On-Demand USD.',
+    shortHint: 'AWS · burstable',
+  },
+  t3a: {
+    id: 't3a',
+    code: 'T3A',
+    familyLabel: 'T3A — AWS burstable (AMD)',
+    descriptionTr: 'AWS EC2 AMD burstable. T3’e göre genelde daha uygun fiyat.',
+    shortHint: 'AWS · AMD burstable',
+  },
+  m6i: {
+    id: 'm6i',
+    code: 'M6I',
+    familyLabel: 'M6I — AWS genel amaç',
+    descriptionTr: 'AWS EC2 Intel genel amaçlı üretim örnekleri.',
+    shortHint: 'AWS · general purpose',
+  },
+  c6i: {
+    id: 'c6i',
+    code: 'C6I',
+    familyLabel: 'C6I — AWS compute optimized',
+    descriptionTr: 'AWS EC2 CPU yoğun iş yükleri için.',
+    shortHint: 'AWS · compute',
+  },
+  r6i: {
+    id: 'r6i',
+    code: 'R6I',
+    familyLabel: 'R6I — AWS memory optimized',
+    descriptionTr: 'AWS EC2 bellek yoğun / veritabanı iş yükleri için.',
+    shortHint: 'AWS · memory',
+  },
 };
 
 /** Default included traffic (TB/month) for EU cloud instances when known. */

@@ -28,6 +28,7 @@ import {
   ChevronDown,
   ExternalLink,
   Shield,
+  LifeBuoy,
 } from 'lucide-react'
 
 type NavItem = {
@@ -78,6 +79,7 @@ const studioSections: NavSection[] = [
       { to: '/api-docs', icon: <BookOpen className="h-4 w-4" />, labelKey: 'console.nav.apiDocs' },
       { to: '/integrations', icon: <Folder className="h-4 w-4" />, labelKey: 'console.nav.integrations' },
       { to: '/billing', icon: <Receipt className="h-4 w-4" />, labelKey: 'console.nav.billing' },
+      { to: '/support', icon: <LifeBuoy className="h-4 w-4" />, labelKey: 'console.nav.support' },
       { to: '/settings', icon: <Settings className="h-4 w-4" />, labelKey: 'console.nav.settings' },
     ],
   },

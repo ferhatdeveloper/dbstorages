@@ -25,6 +25,8 @@ function newId(prefix) {
 /** In-memory audit log for supervisor when meta DB is down. */
 const auditLog = [];
 const domainOrders = [];
+const supportTickets = [];
+const supportMessages = [];
 
 seedDemo();
 
@@ -37,6 +39,8 @@ module.exports = {
   memberships,
   auditLog,
   domainOrders,
+  supportTickets,
+  supportMessages,
   newId,
   seedDemo,
 };

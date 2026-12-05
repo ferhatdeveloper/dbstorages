@@ -338,7 +338,9 @@ function findSeedServerType(name) {
   if (!name) return null;
   const key = String(name).toLowerCase();
   const raw = SERVER_TYPES.find((s) => s.name === key);
-  return raw ? withRetail(raw) : null;
+  if (raw) return withRetail(raw);
+  const { findAwsSeedServerType } = require('./awsSeed');
+  return findAwsSeedServerType(key);
 }
 
 function getPublicCatalog() {

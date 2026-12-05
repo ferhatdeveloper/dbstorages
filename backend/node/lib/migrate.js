@@ -403,6 +403,37 @@ CREATE TABLE IF NOT EXISTS vpn_peers (
 CREATE INDEX IF NOT EXISTS idx_vpn_networks_tenant ON vpn_networks(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_vpn_peers_tenant ON vpn_peers(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_vpn_peers_network ON vpn_peers(network_id);
+
+-- Support tickets
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT REFERENCES tenants(id),
+  user_id TEXT REFERENCES platform_users(id),
+  email TEXT NOT NULL,
+  name TEXT,
+  subject TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'general',
+  priority TEXT NOT NULL DEFAULT 'normal',
+  status TEXT NOT NULL DEFAULT 'open',
+  source TEXT NOT NULL DEFAULT 'web',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS support_ticket_messages (
+  id TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL REFERENCES support_tickets(id) ON DELETE CASCADE,
+  author_type TEXT NOT NULL,
+  author_user_id TEXT REFERENCES platform_users(id),
+  author_name TEXT,
+  body TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_support_tickets_user ON support_tickets(user_id);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_email ON support_tickets(email);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_status ON support_tickets(status);
+CREATE INDEX IF NOT EXISTS idx_support_ticket_messages_ticket ON support_ticket_messages(ticket_id);
 `;
 
 async function ensureMetaSchema(pool) {

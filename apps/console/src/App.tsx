@@ -53,7 +53,9 @@ import {
   SupervisorTenantDetailPage,
   SupervisorPaymentsPage,
   SupervisorServersPage,
+  SupervisorTicketsPage,
 } from './pages/supervisor/SupervisorPages'
+import SupportPage from './pages/SupportPage'
 
 function AppLegacyRedirect() {
   const params = useParams()
@@ -99,6 +101,7 @@ function App() {
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="migration" element={<MigrationPage />} />
         <Route path="billing" element={<BillingHistoryPage />} />
+        <Route path="support" element={<SupportPage />} />
         <Route path="supervisor" element={<SupervisorLayout />}>
           <Route index element={<SupervisorOverviewPage />} />
           <Route path="users" element={<SupervisorUsersPage />} />
@@ -106,6 +109,7 @@ function App() {
           <Route path="tenants/:id" element={<SupervisorTenantDetailPage />} />
           <Route path="payments" element={<SupervisorPaymentsPage />} />
           <Route path="servers" element={<SupervisorServersPage />} />
+          <Route path="tickets" element={<SupervisorTicketsPage />} />
         </Route>
         <Route path="cloud" element={<CloudLayout />}>
           <Route index element={<Navigate to="/cloud/servers" replace />} />

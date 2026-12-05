@@ -17,6 +17,7 @@ type Props = {
     | 'cloud'
     | 'database'
     | 'storage'
+    | 'contact'
     | 'login'
     | 'register'
 }
@@ -116,6 +117,13 @@ const MarketingShell: React.FC<Props> = ({
               </Link>
               <Link to="/domains" onClick={close}>
                 {t('web.nav.domain')}
+              </Link>
+              <Link
+                to="/contact"
+                className={active === 'contact' ? 'is-nav-active' : undefined}
+                onClick={close}
+              >
+                {t('web.nav.contact')}
               </Link>
               <Link
                 to="/cart"
@@ -224,6 +232,16 @@ const MarketingShell: React.FC<Props> = ({
                   <Link to="/database">{t('web.nav.database')}</Link>
                   <a href={`${CONSOLE_URL}/cloud/servers`}>Provision</a>
                 </div>
+                <div>
+                  <h4>{t('web.footer.contact')}</h4>
+                  <a href="mailto:support@dbstorages.com">
+                    support@dbstorages.com
+                  </a>
+                  <Link to="/contact">{t('web.nav.contact')}</Link>
+                  <span className="hz-footer-location">
+                    {t('web.footer.locationValue')}
+                  </span>
+                </div>
               </nav>
             </div>
           </div>
@@ -238,7 +256,7 @@ const MarketingShell: React.FC<Props> = ({
               <span className="hz-footer-bar-sep" aria-hidden>
                 ·
               </span>
-              <span>EU</span>
+              <span>{t('web.footer.regionBar')}</span>
             </div>
           </div>
         </footer>
